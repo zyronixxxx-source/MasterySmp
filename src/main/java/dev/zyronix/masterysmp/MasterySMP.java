@@ -124,7 +124,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();movementVisualReady.remove(e.getPlayer().getUniqueId());hudPlayers.remove(e.getPlayer().getUniqueId());packLoaded.remove(e.getPlayer().getUniqueId());BukkitTask packCheck=packCheckTasks.remove(e.getPlayer().getUniqueId());if(packCheck!=null)packCheck.cancel();for(UUID projectile:new ArrayList<>(projectileOwners.keySet()))if(e.getPlayer().getUniqueId().equals(projectileOwners.get(projectile))){BukkitTask task=visualTasks.remove(projectile);if(task!=null)task.cancel();projectileOwners.remove(projectile);}saveProfiles();}
     @EventHandler public void onMobDeath(EntityDeathEvent e){
         // PlayerDeathEvent extends EntityDeathEvent; passive mobs must not grant hostile-kill XP.
-        if(!(e.getEntity() instanceof Monster))return;
+        if(!(e.getEntity() instanceof Enemy))return;
         Player killer=e.getEntity().getKiller();
         if(killer!=null){ensureProfile(killer);gainXp(killer,getConfig().getInt("settings.xp-per-hostile-kill",8));}
     }
