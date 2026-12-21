@@ -68,8 +68,8 @@ glyphs={'sword':'\ue000','axe':'\ue001','bow':'\ue002','shield':'\ue003','surviv
 providers=[]
 for name,ch in glyphs.items():
     providers.append({'type':'bitmap','file':f'mastery:font/{name}.png','ascent':14,'height':16,'chars':[ch]})
-fontdir=ROOT/'assets'/'minecraft'/'font';fontdir.mkdir(parents=True,exist_ok=True)
-(fontdir/'default.json').write_text(json.dumps({'providers':providers},indent=2),encoding='utf8')
+fontdir=ROOT/'assets'/'mastery'/'font';fontdir.mkdir(parents=True,exist_ok=True)
+(fontdir/'mastery.json').write_text(json.dumps({'providers':providers},indent=2),encoding='utf8')
 # Custom item models with texture references; models are usable by pack-side integrations.
 for i,(name,mat) in enumerate([('sword','iron_sword'),('axe','iron_axe'),('bow','bow'),('shield','shield'),('survival','golden_apple')],1):
     model={'parent':'minecraft:item/generated','textures':{'layer0':f'mastery:gui/{name}_icon'}}
