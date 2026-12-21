@@ -142,7 +142,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         if(defender!=null){
             ensureProfile(defender);Profile d=profile(defender);
             if(d.mastery!=null){
-                if(d.mastery==Mastery.SHIELD&&defender.isBlocking()){double reduction=Math.max(0.0,Math.min(1.0,getConfig().getDouble("abilities.shield.reduction",.35)));e.setDamage(e.getDamage()*(1.0-reduction));visuals.effect(defender,MasteryVisualEffectManager.EventType.BLOCK,defender.getLocation());if(attacker!=null){Vector push=attacker.getLocation().toVector().subtract(defender.getLocation().toVector()).normalize().multiply(.35);attacker.setVelocity(attacker.getVelocity().add(push));}}
+                if(d.mastery==Mastery.SHIELD&&defender.isBlocking()){double reduction=finiteClamp(getConfig().getDouble("abilities.shield.reduction",.35),0,1,.35);e.setDamage(e.getDamage()*(1.0-reduction));visuals.effect(defender,MasteryVisualEffectManager.EventType.BLOCK,defender.getLocation());if(attacker!=null){Vector push=attacker.getLocation().toVector().subtract(defender.getLocation().toVector()).normalize().multiply(.35);attacker.setVelocity(attacker.getVelocity().add(push));}}
                 else visuals.effect(defender,MasteryVisualEffectManager.EventType.HURT,defender.getLocation());
                 if(d.mastery==Mastery.SURVIVAL&&defender.getHealth()<defender.getAttribute(Attribute.MAX_HEALTH).getValue()*.35)e.setDamage(e.getDamage()*.92);
             }
