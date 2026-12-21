@@ -40,6 +40,7 @@ checks = {
     "safe horizontal direction fallback": "direction.lengthSquared()<1.0E-8" in source and "horizontalDirection(p)" in source,
     "custom GUI models only apply after pack acceptance": "if(packLoaded.contains(player.getUniqueId()))" in source and "meta.setItemModel(new NamespacedKey(\"mastery\",model))" in source,
     "resource pack status tracks successful load": "e.getStatus()==PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED" in source and "packLoaded.remove(e.getPlayer().getUniqueId())" in source,
+    "open GUI refreshes after pack status changes": "getOpenInventory().title().equals(LegacyComponentSerializer.legacySection().deserialize(\"§0✦ MASTERY PROFILE\")))openMenu(e.getPlayer())" in source,
     "pack-loaded state is cleaned up": "packLoaded.remove(e.getPlayer().getUniqueId())" in source and "packLoaded.clear()" in source,
     "no private-use glyph dependency in plugin": "\\uE000" not in source,
     "resource pack 26.2 metadata": "'min_format':88,'max_format':88" in builder,
