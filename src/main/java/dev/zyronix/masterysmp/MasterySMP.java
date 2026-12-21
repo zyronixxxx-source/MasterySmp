@@ -140,6 +140,9 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         }
     }
     @EventHandler public void onInventory(InventoryClickEvent e){if(!(e.getWhoClicked() instanceof Player p))return;if(!e.getView().getTitle().equals("§0✦ MASTERY PROFILE"))return;e.setCancelled(true);if(e.getRawSlot()==22){p.closeInventory();activate(p,false);}if(e.getRawSlot()==24){p.closeInventory();activate(p,true);}}
+    @EventHandler public void onInventoryDrag(InventoryDragEvent e){
+        if(e.getView().getTitle().equals("§0✦ MASTERY PROFILE"))e.setCancelled(true);
+    }
     private boolean activate(Player p,boolean ultimate){
         ensureProfile(p);Profile pr=profile(p);if(pr.mastery==null)return false;
         long now=System.currentTimeMillis();long ready=ultimate?pr.ultimateReady:pr.activeReady;
