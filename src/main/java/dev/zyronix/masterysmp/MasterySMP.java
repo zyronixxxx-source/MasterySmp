@@ -1,7 +1,6 @@
 package dev.zyronix.masterysmp;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
@@ -145,7 +144,28 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private void addCharge(Player p,double amount){Profile pr=profile(p);pr.charge=Math.min(100,pr.charge+amount);}
     private void gainXp(Player p,int amount){if(amount<=0)return;Profile pr=profile(p);if(pr.mastery==null)return;pr.xp+=amount;while(pr.level<getConfig().getInt("progression.max-level",50)&&pr.xp>=xpRequired(pr.level)){pr.xp-=xpRequired(pr.level);pr.level++;p.sendMessage("§d✦ Mastery level increased to §f"+pr.level+"§d!");p.playSound(p.getLocation(),"entity.player.levelup",.6f,1.4f);}}
     private long xpRequired(int level){return getConfig().getLong("progression.base-xp",100)+(long)(level-1)*getConfig().getLong("progression.xp-per-level",75);}
-    private void updateHud(){if(!getConfig().getBoolean("hud.enabled",true))return;for(Player p:Bukkit.getOnlinePlayers()){Profile pr=profile(p);if(pr.mastery==null)continue;long remain=Math.max(0,(pr.activeReady-System.currentTimeMillis()+999)/1000);String glyph=switch(pr.mastery){case SWORD->"\uE000";case AXE->"\uE001";case BOW->"\uE002";case SHIELD->"\uE003";case SURVIVAL->"\uE004";};String bar=glyph+" §8✦ "+pr.mastery.color+pr.mastery.label+" §7Lv."+pr.level+" §8│ §b"+pr.mastery.active+" "+(remain>0?"§c"+remain+"s":"§aREADY")+" §8│ §dULT "+(int)pr.charge+"%"+(pr.charge>=100?" §d✦":"");p.sendActionBar(Component.text(glyph).font(Key.key("mastery:mastery")).append(LegacyComponentSerializer.legacySection().deserialize(bar.substring(glyph.length()))));}}
+    private void updateHud(){
+        if(!getConfig().getBoolean("hud.enabled",true))return;
+        for(Player p:Bukkit.getOnlinePlayers()){
+            Profile pr=profile(p);
+            if(pr.mastery==null)continue;
+            long remain=Math.max(0,(pr.activeReady-System.currentTimeMillis()+999)/1000);
+            // Keep the HUD entirely vanilla-font compatible. A client without the
+            // optional pack must never receive a custom-font glyph or missing model.
+            String glyph=switch(pr.mastery){
+                case SWORD -> "[SWORD]";
+                case AXE -> "[AXE]";
+                case BOW -> "[BOW]";
+                case SHIELD -> "[SHIELD]";
+                case SURVIVAL -> "[SURVIVAL]";
+            };
+            String bar="§8✦ "+pr.mastery.color+pr.mastery.label+" §7Lv."+pr.level+
+                    " §8│ §b"+pr.mastery.active+" "+
+                    (remain>0?"§c"+remain+"s":"§aREADY")+
+                    " §8│ §dULT "+(int)pr.charge+"%"+(pr.charge>=100?" §d✦":"");
+            p.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(glyph+" "+bar));
+        }
+    }
     private void openMenu(Player p){
         ensureProfile(p);Profile pr=profile(p);Inventory inv=Bukkit.createInventory(null,45,"§0✦ MASTERY PROFILE");
         ItemStack filler=item(Material.BLACK_STAINED_GLASS_PANE," ");for(int i=0;i<45;i++)inv.setItem(i,filler);
@@ -153,7 +173,12 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         p.openInventory(inv);
     }
     private String glyphFor(Mastery m){return switch(m){case SWORD->"\\uE000";case AXE->"\\uE001";case BOW->"\\uE002";case SHIELD->"\\uE003";case SURVIVAL->"\\uE004";};}
-    private ItemStack modelItem(Material mat,String model,String name,String... lore){ItemStack stack=item(mat,name,lore);ItemMeta meta=stack.getItemMeta();meta.setItemModel(NamespacedKey.fromString("mastery:"+model));stack.setItemMeta(meta);return stack;}
+    private ItemStack modelItem(Material mat,String model,String name,String... lore){
+        // Vanilla-safe fallback: never attach a namespaced item_model component here.
+        // That component renders the purple/black missing-model checkerboard whenever
+        // the optional Mastery resource pack is absent or rejected by the client.
+        return item(mat,name,lore);
+    }
     private ItemStack item(Material mat,String name,String... lore){ItemStack stack=new ItemStack(mat);ItemMeta meta=stack.getItemMeta();meta.displayName(LegacyComponentSerializer.legacySection().deserialize(name));List<Component> lines=new ArrayList<>();for(String s:lore)lines.add(LegacyComponentSerializer.legacySection().deserialize(s));meta.lore(lines);stack.setItemMeta(meta);return stack;}
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         if(!(sender instanceof Player p)){if(args.length>=3&&args[0].equalsIgnoreCase("admin"))return admin(sender,args);sender.sendMessage("Player only.");return true;}

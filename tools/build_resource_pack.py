@@ -41,7 +41,15 @@ def icon(kind,color):
 colors={'sword':(56,190,255),'axe':(255,143,60),'bow':(181,113,255),'shield':(66,224,164),'survival':(157,215,91)}
 for k,c in colors.items():
     png(NS/'textures'/'gui'/(k+'_icon.png'),32,32,icon(k,c))
-    png(NS/'textures'/'font'/(k+'.png'),16,16,icon(k,c)[:16*16*4] if False else icon(k,c)[0:16*16*4])
+    # Bitmap font providers require a real 16x16 glyph image. The old code
+    # sliced the first 1024 bytes from a 32x32 RGBA buffer, which is not a resize.
+    source=icon(k,c)
+    small=[]
+    for y in range(16):
+        for x in range(16):
+            offset=((y*2)*32+(x*2))*4
+            small.extend(source[offset:offset+4])
+    png(NS/'textures'/'font'/(k+'.png'),16,16,small)
 # Distinct passive, active and ultimate ability badges for every path.
 for kind,c in colors.items():
     for role in ('passive','active','ultimate'):
@@ -87,22 +95,38 @@ for name,ch in glyphs.items():
     providers.append({'type':'bitmap','file':f'mastery:font/{name}.png','ascent':14,'height':16,'chars':[ch]})
 fontdir=ROOT/'assets'/'mastery'/'font';fontdir.mkdir(parents=True,exist_ok=True)
 (fontdir/'mastery.json').write_text(json.dumps({'providers':providers},indent=2),encoding='utf8')
+# New-format item definitions (26.2) point to the raw models below.
+# These are optional pack-side models; the plugin deliberately keeps vanilla item
+# models active so the server remains visually safe when this pack is not installed.
+itemsdir=ROOT/'assets'/'mastery'/'items'
+itemsdir.mkdir(parents=True,exist_ok=True)
+for kind in colors:
+    for role in ('token','passive','active','ultimate'):
+        model_name=kind+'_'+role
+        definition={'model':{'type':'minecraft:model','model':f'mastery:item/{model_name}'}}
+        (itemsdir/(model_name+'.json')).write_text(json.dumps(definition,indent=2),encoding='utf8')
 # Custom item models with texture references; models are usable by pack-side integrations.
 for i,(name,mat) in enumerate([('sword','iron_sword'),('axe','iron_axe'),('bow','bow'),('shield','shield'),('survival','golden_apple')],1):
     model={'parent':'minecraft:item/generated','textures':{'layer0':f'mastery:gui/{name}_icon'}}
     path=ROOT/'assets'/'mastery'/'models'/'item'/(name+'_token.json');path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(model,indent=2),encoding='utf8')
-(ROOT/'pack.mcmeta').write_text(json.dumps({'pack':{'pack_format':88,'description':'§5MASTERY SMP §8| §bFive paths. One legacy.'}},indent=2),encoding='utf8')
+(ROOT/'pack.mcmeta').write_text(json.dumps({'pack':{'min_format':88,'max_format':88,'description':'§5MASTERY SMP §8| §bFive paths. One legacy.'}},indent=2),encoding='utf8')
 (ROOT/'README.txt').write_text('MASTERY SMP RESOURCE PACK\nOriginal icons, HUD glyphs, GUI panels and effect artwork.\nServer-side particle choreography is implemented by the plugin; these textures are companion artwork, not fabricated particle types.\n',encoding='utf8')
 OUT.mkdir(parents=True,exist_ok=True)
 zip_path=OUT/'MasterySMP_ResourcePack.zip'
 with zipfile.ZipFile(zip_path,'w',zipfile.ZIP_DEFLATED,9) as z:
     for f in ROOT.rglob('*'):
         if f.is_file(): z.write(f,f.relative_to(ROOT).as_posix())
-# Validate JSON, png signatures, font character mapping and model texture targets.
+# Validate JSON, PNG signatures, font character mapping, item definitions and model targets.
 for f in ROOT.rglob('*.json'): json.loads(f.read_text(encoding='utf8'))
 for f in ROOT.rglob('*.png'):
     if f.read_bytes()[:8]!=b'\x89PNG\r\n\x1a\n': raise SystemExit(f'Invalid PNG: {f}')
 font=json.loads((fontdir/'mastery.json').read_text())
 for provider in font['providers']:
-    assert (ROOT/'assets'/'mastery'/'textures'/'font'/Path(provider['file']).name).exists()
+    image_path=ROOT/'assets'/'mastery'/'textures'/'font'/Path(provider['file']).name
+    assert image_path.exists()
+    assert struct.unpack('>II', image_path.read_bytes()[16:24])==(16,16)
+for definition in itemsdir.glob('*.json'):
+    model_id=json.loads(definition.read_text())['model']['model']
+    namespace,path=model_id.split(':',1)
+    assert (ROOT/'assets'/namespace/'models'/(path+'.json')).exists(), f'Missing raw model: {model_id}'
 print(f'Generated {zip_path} with {sum(1 for f in ROOT.rglob("*") if f.is_file())} assets; JSON and PNG checks passed.')
