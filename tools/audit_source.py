@@ -24,6 +24,7 @@ checks = {
     "inactive draft YAML files are not copied to live config": 'saveResource("masteries.yml"' not in source and 'saveResource("abilities.yml"' not in source,
     "admin reload reschedules configured intervals": 'case "reload" -> {reloadConfig();scheduleTasks();' in source,
     "inventory GUI uses current Adventure title API": ".getTitle()" not in source and ".title().equals(LegacyComponentSerializer.legacySection().deserialize(" in source,
+    "ultimate uses Adventure title API": ".sendTitle(" not in source and "Title.title(" in source,
 }
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
