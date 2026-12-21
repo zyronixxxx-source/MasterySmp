@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Fast regression checks for known MasterySMP edge cases."""
+from pathlib import Path
+
+source = Path("src/main/java/dev/zyronix/masterysmp/MasterySMP.java").read_text(encoding="utf-8")
+builder = Path("tools/build_resource_pack.py").read_text(encoding="utf-8")
+
+checks = {
+    "hostile mob XP handler": "onMobDeath(EntityDeathEvent e)" in source and "settings.xp-per-hostile-kill" in source,
+    "player deaths excluded from hostile XP": "if(e.getEntity() instanceof Player)return;" in source,
+    "cross-world movement guarded": "e.getFrom().getWorld()!=to.getWorld()" in source,
+    "main-hand-only ability activation": "e.getHand()!=EquipmentSlot.HAND" in source,
+    "console admin subcommands accepted": 'args.length>=2&&args[0].equalsIgnoreCase("admin")' in source,
+    "projectile impact restricted to Bow mastery": "if(profile(p).mastery==Mastery.BOW)visuals.effect" in source,
+    "safe horizontal direction fallback": "direction.lengthSquared()<1.0E-8" in source and "horizontalDirection(p)" in source,
+    "vanilla-safe GUI items": "setItemModel(" not in source,
+    "no private-use glyph dependency in plugin": "\\uE000" not in source,
+    "resource pack 26.2 metadata": "'min_format':88,'max_format':88" in builder,
+    "resource pack validates model targets": "Missing raw model" in builder,
+}
+failed = [name for name, passed in checks.items() if not passed]
+for name, passed in checks.items():
+    print(("PASS" if passed else "FAIL") + ": " + name)
+if failed:
+    raise SystemExit(f"{len(failed)} regression check(s) failed: {', '.join(failed)}")
+print(f"All {len(checks)} MasterySMP regression checks passed.")
