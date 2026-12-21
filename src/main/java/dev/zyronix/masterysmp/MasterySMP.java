@@ -49,6 +49,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private final Map<UUID,Long> movementVisualReady=new HashMap<>();
     private final Set<UUID> hudPlayers=new HashSet<>();
     private final Set<UUID> packLoaded=new HashSet<>();
+    private final Map<UUID,BukkitTask> packCheckTasks=new HashMap<>();
     private File dataFile; private YamlConfiguration data; private MasteryVisualEffectManager visuals;
     private NamespacedKey masteryKey;
     private BukkitTask autosaveTask, hudTask;
@@ -75,6 +76,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         if(autosaveTask!=null)autosaveTask.cancel();
         if(hudTask!=null)hudTask.cancel();
         for(UUID id:hudPlayers){Player player=Bukkit.getPlayer(id);if(player!=null)player.sendActionBar(Component.empty());}hudPlayers.clear();packLoaded.clear();
+        for(BukkitTask task:packCheckTasks.values())task.cancel();packCheckTasks.clear();
         for(BukkitTask task:visualTasks.values())task.cancel();visualTasks.clear();saveProfiles();
     }
     private void loadProfiles(){
@@ -92,9 +94,27 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private void ensureProfile(Player p){
         Profile pr=profile(p);if(pr.mastery==null&&getConfig().getBoolean("settings.assign-on-first-join",true)){Mastery[] all=Mastery.values();pr.mastery=all[ThreadLocalRandom.current().nextInt(all.length)];p.getPersistentDataContainer().set(masteryKey,PersistentDataType.STRING,pr.mastery.name());p.sendMessage("§8§lMASTERY §7» "+pr.mastery.color+"Your path has awakened: §l"+pr.mastery.label+"§r"+pr.mastery.color+"!");visuals.activation(p);}
     }
-    @EventHandler public void onJoin(PlayerJoinEvent e){ensureProfile(e.getPlayer());}
-    @EventHandler public void onResourcePackStatus(PlayerResourcePackStatusEvent e){if(e.getStatus()==PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED)packLoaded.add(e.getPlayer().getUniqueId());else packLoaded.remove(e.getPlayer().getUniqueId());if(e.getPlayer().getOpenInventory().title().equals(LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE")))openMenu(e.getPlayer());}
-    @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();movementVisualReady.remove(e.getPlayer().getUniqueId());hudPlayers.remove(e.getPlayer().getUniqueId());packLoaded.remove(e.getPlayer().getUniqueId());for(UUID projectile:new ArrayList<>(projectileOwners.keySet()))if(e.getPlayer().getUniqueId().equals(projectileOwners.get(projectile))){BukkitTask task=visualTasks.remove(projectile);if(task!=null)task.cancel();projectileOwners.remove(projectile);}saveProfiles();}
+    @EventHandler public void onJoin(PlayerJoinEvent e){ensureProfile(e.getPlayer());startPackStatusCheck(e.getPlayer());}
+    private void startPackStatusCheck(Player player){
+        UUID id=player.getUniqueId();BukkitTask previous=packCheckTasks.remove(id);if(previous!=null)previous.cancel();
+        int[] elapsed={0};
+        BukkitTask task=Bukkit.getScheduler().runTaskTimer(this,()->{
+            elapsed[0]+=20;
+            if(!player.isOnline()||elapsed[0]>=1200||player.hasResourcePack()){
+                if(player.isOnline()&&player.hasResourcePack())packLoaded.add(id);
+                BukkitTask current=packCheckTasks.remove(id);if(current!=null)current.cancel();
+                refreshProfileMenu(player);
+            }
+        },20,20);
+        packCheckTasks.put(id,task);
+    }
+    @EventHandler public void onResourcePackStatus(PlayerResourcePackStatusEvent e){
+        PlayerResourcePackStatusEvent.Status status=e.getStatus();UUID id=e.getPlayer().getUniqueId();
+        if(status==PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED){packLoaded.add(id);BukkitTask task=packCheckTasks.remove(id);if(task!=null)task.cancel();refreshProfileMenu(e.getPlayer());}
+        else if(status==PlayerResourcePackStatusEvent.Status.DECLINED||status==PlayerResourcePackStatusEvent.Status.DISCARDED||status==PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD||status==PlayerResourcePackStatusEvent.Status.FAILED_RELOAD||status==PlayerResourcePackStatusEvent.Status.INVALID_URL){packLoaded.remove(id);BukkitTask task=packCheckTasks.remove(id);if(task!=null)task.cancel();refreshProfileMenu(e.getPlayer());}
+    }
+    private void refreshProfileMenu(Player player){if(player.getOpenInventory().title().equals(LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE")))openMenu(player);}
+    @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();movementVisualReady.remove(e.getPlayer().getUniqueId());hudPlayers.remove(e.getPlayer().getUniqueId());packLoaded.remove(e.getPlayer().getUniqueId());BukkitTask packCheck=packCheckTasks.remove(e.getPlayer().getUniqueId());if(packCheck!=null)packCheck.cancel();for(UUID projectile:new ArrayList<>(projectileOwners.keySet()))if(e.getPlayer().getUniqueId().equals(projectileOwners.get(projectile))){BukkitTask task=visualTasks.remove(projectile);if(task!=null)task.cancel();projectileOwners.remove(projectile);}saveProfiles();}
     @EventHandler public void onMobDeath(EntityDeathEvent e){
         // PlayerDeathEvent extends EntityDeathEvent; passive mobs must not grant hostile-kill XP.
         if(!(e.getEntity() instanceof Monster))return;
