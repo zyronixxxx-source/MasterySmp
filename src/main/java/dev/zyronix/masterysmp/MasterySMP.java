@@ -48,6 +48,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private final Map<UUID,UUID> projectileOwners=new HashMap<>();
     private final Map<UUID,Long> movementVisualReady=new HashMap<>();
     private final Set<UUID> hudPlayers=new HashSet<>();
+    private final Set<UUID> packLoaded=new HashSet<>();
     private File dataFile; private YamlConfiguration data; private MasteryVisualEffectManager visuals;
     private NamespacedKey masteryKey;
     private BukkitTask autosaveTask, hudTask;
@@ -73,7 +74,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     @Override public void onDisable(){
         if(autosaveTask!=null)autosaveTask.cancel();
         if(hudTask!=null)hudTask.cancel();
-        for(UUID id:hudPlayers){Player player=Bukkit.getPlayer(id);if(player!=null)player.sendActionBar(Component.empty());}hudPlayers.clear();
+        for(UUID id:hudPlayers){Player player=Bukkit.getPlayer(id);if(player!=null)player.sendActionBar(Component.empty());}hudPlayers.clear();packLoaded.clear();
         for(BukkitTask task:visualTasks.values())task.cancel();visualTasks.clear();saveProfiles();
     }
     private void loadProfiles(){
@@ -92,7 +93,8 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         Profile pr=profile(p);if(pr.mastery==null&&getConfig().getBoolean("settings.assign-on-first-join",true)){Mastery[] all=Mastery.values();pr.mastery=all[ThreadLocalRandom.current().nextInt(all.length)];p.getPersistentDataContainer().set(masteryKey,PersistentDataType.STRING,pr.mastery.name());p.sendMessage("§8§lMASTERY §7» "+pr.mastery.color+"Your path has awakened: §l"+pr.mastery.label+"§r"+pr.mastery.color+"!");visuals.activation(p);}
     }
     @EventHandler public void onJoin(PlayerJoinEvent e){ensureProfile(e.getPlayer());}
-    @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();movementVisualReady.remove(e.getPlayer().getUniqueId());hudPlayers.remove(e.getPlayer().getUniqueId());for(UUID projectile:new ArrayList<>(projectileOwners.keySet()))if(e.getPlayer().getUniqueId().equals(projectileOwners.get(projectile))){BukkitTask task=visualTasks.remove(projectile);if(task!=null)task.cancel();projectileOwners.remove(projectile);}saveProfiles();}
+    @EventHandler public void onResourcePackStatus(PlayerResourcePackStatusEvent e){if(e.getStatus()==PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED)packLoaded.add(e.getPlayer().getUniqueId());else packLoaded.remove(e.getPlayer().getUniqueId());}
+    @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();movementVisualReady.remove(e.getPlayer().getUniqueId());hudPlayers.remove(e.getPlayer().getUniqueId());packLoaded.remove(e.getPlayer().getUniqueId());for(UUID projectile:new ArrayList<>(projectileOwners.keySet()))if(e.getPlayer().getUniqueId().equals(projectileOwners.get(projectile))){BukkitTask task=visualTasks.remove(projectile);if(task!=null)task.cancel();projectileOwners.remove(projectile);}saveProfiles();}
     @EventHandler public void onMobDeath(EntityDeathEvent e){
         // PlayerDeathEvent extends EntityDeathEvent; passive mobs must not grant hostile-kill XP.
         if(!(e.getEntity() instanceof Monster))return;
@@ -207,14 +209,19 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private void openMenu(Player p){
         ensureProfile(p);Profile pr=profile(p);Inventory inv=Bukkit.createInventory(null,45,LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE"));
         ItemStack filler=item(Material.BLACK_STAINED_GLASS_PANE," ");for(int i=0;i<45;i++)inv.setItem(i,filler);
-        if(pr.mastery!=null){Mastery m=pr.mastery;inv.setItem(13,modelItem(m.icon,m.name().toLowerCase(Locale.ROOT)+"_token",m.color+"§l"+m.label+" MASTERY","§7Your assigned path.","§7Level: §f"+pr.level,"§7XP: §f"+pr.xp+" / "+xpRequired(pr.level),"§7Ultimate: §d"+(int)pr.charge+"%"));inv.setItem(20,modelItem(Material.ENCHANTED_BOOK,m.name().toLowerCase(Locale.ROOT)+"_passive","§bPassive: §f"+m.passive,"§7Always active; mastery-owned."));inv.setItem(22,modelItem(Material.NETHER_STAR,m.name().toLowerCase(Locale.ROOT)+"_active","§dActive: §f"+m.active,"§7Click to activate"));inv.setItem(24,modelItem(Material.NETHER_STAR,m.name().toLowerCase(Locale.ROOT)+"_ultimate","§5Ultimate: §f"+m.ultimate,"§7Use /mastery ultimate when fully charged"));inv.setItem(31,item(Material.EXPERIENCE_BOTTLE,"§aProgression","§7Earn XP through combat and abilities."));}
+        if(pr.mastery!=null){Mastery m=pr.mastery;inv.setItem(13,modelItem(p,m.icon,m.name().toLowerCase(Locale.ROOT)+"_token",m.color+"§l"+m.label+" MASTERY","§7Your assigned path.","§7Level: §f"+pr.level,"§7XP: §f"+pr.xp+" / "+xpRequired(pr.level),"§7Ultimate: §d"+(int)pr.charge+"%"));inv.setItem(20,modelItem(p,Material.ENCHANTED_BOOK,m.name().toLowerCase(Locale.ROOT)+"_passive","§bPassive: §f"+m.passive,"§7Always active; mastery-owned."));inv.setItem(22,modelItem(p,Material.NETHER_STAR,m.name().toLowerCase(Locale.ROOT)+"_active","§dActive: §f"+m.active,"§7Click to activate"));inv.setItem(24,modelItem(p,Material.NETHER_STAR,m.name().toLowerCase(Locale.ROOT)+"_ultimate","§5Ultimate: §f"+m.ultimate,"§7Use /mastery ultimate when fully charged"));inv.setItem(31,item(Material.EXPERIENCE_BOTTLE,"§aProgression","§7Earn XP through combat and abilities."));}
         p.openInventory(inv);
     }
-    private ItemStack modelItem(Material mat,String model,String name,String... lore){
-        // Vanilla-safe fallback: never attach a namespaced item_model component here.
-        // That component renders the purple/black missing-model checkerboard whenever
-        // the optional Mastery resource pack is absent or rejected by the client.
-        return item(mat,name,lore);
+    private ItemStack modelItem(Player player,Material mat,String model,String name,String... lore){
+        ItemStack stack=item(mat,name,lore);
+        // Only use custom item definitions after this client confirms the pack loaded.
+        // Everyone else keeps the vanilla icon, avoiding purple/black missing-model textures.
+        if(packLoaded.contains(player.getUniqueId())){
+            ItemMeta meta=stack.getItemMeta();
+            meta.setItemModel(new NamespacedKey("mastery",model));
+            stack.setItemMeta(meta);
+        }
+        return stack;
     }
     private ItemStack item(Material mat,String name,String... lore){ItemStack stack=new ItemStack(mat);ItemMeta meta=stack.getItemMeta();meta.displayName(LegacyComponentSerializer.legacySection().deserialize(name));List<Component> lines=new ArrayList<>();for(String s:lore)lines.add(LegacyComponentSerializer.legacySection().deserialize(s));meta.lore(lines);stack.setItemMeta(meta);return stack;}
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
