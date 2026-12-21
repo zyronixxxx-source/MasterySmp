@@ -298,9 +298,9 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         private int count(int base){double density=finiteClamp(plugin.getConfig().getDouble("particles.density",1),.1,2,1);return Math.max(1,Math.min(128,(int)Math.round(Math.max(1,base)*density)));}
         private void dust(Player p,Location l,Color color,int amount){if(enabled())p.getWorld().spawnParticle(Particle.DUST,l,count(amount),.22,.25,.22,.01,new Particle.DustOptions(color,1.25f));}
         void effect(Player owner,EventType type,Location at){
-            Profile pr=profile(owner);Mastery m=pr.mastery;if(m==null||!enabled())return;
+            Profile pr=profile(owner);Mastery m=pr.mastery;if(m==null)return;
             Location center=at.clone().add(0,.9,0);World w=at.getWorld();Color c=switch(m){case SWORD->Color.fromRGB(65,205,255);case AXE->Color.fromRGB(255,137,55);case BOW->Color.fromRGB(177,105,255);case SHIELD->Color.fromRGB(70,235,170);case SURVIVAL->Color.fromRGB(155,220,90);};
-            switch(m){
+            if(enabled())switch(m){
                 case SWORD -> {if(type==EventType.ATTACK||type==EventType.PROJECTILE_IMPACT||type==EventType.ACTIVE){w.spawnParticle(Particle.SWEEP_ATTACK,center,1,0,0,0,0);arc(owner,center,c);}else if(type==EventType.ULTIMATE){w.spawnParticle(Particle.SONIC_BOOM,center,1,0,0,0,0);ring(owner,center,c,2.8);}else dust(owner,center,c,7);}
                 case AXE -> {if(type==EventType.ATTACK||type==EventType.ACTIVE||type==EventType.ULTIMATE){w.spawnParticle(Particle.CLOUD,at, count(type==EventType.ULTIMATE?24:12),.7,.08,.7,.12);w.spawnParticle(Particle.CRIT,center,count(8),.3,.3,.3,.15);ring(owner,at,c,type==EventType.ULTIMATE?4:1.7);if(type==EventType.ULTIMATE)w.spawnParticle(Particle.SONIC_BOOM,center,1,0,0,0,0);}else dust(owner,center,c,8);}
                 case BOW -> {if(type==EventType.PROJECTILE_IMPACT||type==EventType.ATTACK){w.spawnParticle(Particle.CRIT,center,count(9),.2,.2,.2,.1);w.spawnParticle(Particle.ELECTRIC_SPARK,center,count(6),.25,.25,.25,.05);}else if(type==EventType.ULTIMATE)w.spawnParticle(Particle.SONIC_BOOM,center,1,0,0,0,0);else w.spawnParticle(Particle.ENCHANT,center,count(8),.3,.3,.3,.6);}
@@ -310,7 +310,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             if(plugin.getConfig().getBoolean("sounds.enabled",true)&&(type==EventType.ACTIVE||type==EventType.ULTIMATE||type==EventType.BLOCK)){String sound=switch(m){case SWORD->"entity.player.attack.sweep";case AXE->"entity.generic.explode";case BOW->"entity.arrow.shoot";case SHIELD->"item.shield.block";case SURVIVAL->"block.amethyst_block.chime";};owner.getWorld().playSound(at,sound,.45f,type==EventType.ULTIMATE?1.35f:1f);}
         }
         private int ultCount(EventType type){return type==EventType.ULTIMATE?24:10;}
-        void activation(Player p){if(enabled()){effect(p,EventType.ACTIVE,p.getLocation());}}
+        void activation(Player p){effect(p,EventType.ACTIVE,p.getLocation());}
         void projectileTrail(Player p,Location at){if(!enabled())return;at.getWorld().spawnParticle(Particle.END_ROD,at,count(1),0,0,0,0);at.getWorld().spawnParticle(Particle.DUST,at,count(1),0,0,0,0,new Particle.DustOptions(Color.fromRGB(177,105,255),1f));}
         void combo(Player owner,Location at){if(enabled())owner.getWorld().spawnParticle(Particle.CRIT,at,count(8),.25,.3,.25,.1);}
         private void ring(Player owner,Location center,Color color,double radius){int points=Math.max(12,count(28));for(int i=0;i<points;i++){double a=2*Math.PI*i/points;Location p=center.clone().add(Math.cos(a)*radius,0,Math.sin(a)*radius);owner.getWorld().spawnParticle(Particle.DUST,p,1,0,0,0,0,new Particle.DustOptions(color,1.15f));}}
