@@ -54,6 +54,8 @@ checks = {
     "resource pack validates Java 26.2 metadata": "meta.get('min_format')==88 and meta.get('max_format')==88" in builder,
     "resource pack validates ZIP integrity": "archive.testzip()" in builder and "'pack.mcmeta' in archive.namelist()" in builder,
     "resource pack validates PNG CRC and pixel payload": "zlib.crc32(tag+payload)" in builder and "zlib.decompress(b''.join(compressed))" in builder,
+    "HUD bitmap glyphs require confirmed pack load": "if(packLoaded.contains(p.getUniqueId()))" in source and 'Key.key("mastery","mastery")' in source and "0xE000" in source and "0xE004" in source,
+    "HUD has vanilla text fallback without pack": 'deserialize("["+pr.mastery.label.toUpperCase(Locale.ROOT)+"] "+bar)' in source,
     "HUD cooldown setting is honored": "getBoolean(\"hud.show-cooldown\",true)" in source,
     "ultimate duration setting is honored": 'ult?"abilities.ultimate.duration":"abilities.active.duration"' in source,
     "inactive draft YAML files are not copied to live config": 'saveResource("masteries.yml"' not in source and 'saveResource("abilities.yml"' not in source,
