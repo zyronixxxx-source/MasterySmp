@@ -150,6 +150,9 @@ for provider in font['providers']:
     image_path=ROOT/'assets'/'mastery'/'textures'/'font'/Path(provider['file']).name
     assert image_path.exists()
     assert struct.unpack('>II', image_path.read_bytes()[16:24])==(16,16)
+expected_models={kind+'_'+role for kind in colors for role in ('token','passive','active','ultimate')}
+actual_models={path.stem for path in itemsdir.glob('*.json')}
+assert actual_models==expected_models, f'Missing or unexpected item definitions: {expected_models ^ actual_models}'
 for definition in itemsdir.glob('*.json'):
     model_id=json.loads(definition.read_text())['model']['model']
     namespace,path=model_id.split(':',1)
