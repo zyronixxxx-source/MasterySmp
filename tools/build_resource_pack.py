@@ -85,7 +85,7 @@ with zipfile.ZipFile(zip_path,'w',zipfile.ZIP_DEFLATED,9) as z:
 for f in ROOT.rglob('*.json'): json.loads(f.read_text(encoding='utf8'))
 for f in ROOT.rglob('*.png'):
     if f.read_bytes()[:8]!=b'\x89PNG\r\n\x1a\n': raise SystemExit(f'Invalid PNG: {f}')
-font=json.loads((fontdir/'default.json').read_text())
+font=json.loads((fontdir/'mastery.json').read_text())
 for provider in font['providers']:
     assert (ROOT/'assets'/'mastery'/'textures'/'font'/Path(provider['file']).name).exists()
 print(f'Generated {zip_path} with {sum(1 for f in ROOT.rglob("*") if f.is_file())} assets; JSON and PNG checks passed.')
