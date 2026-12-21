@@ -103,7 +103,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             if(!player.isOnline()||elapsed[0]>=1200||player.hasResourcePack()){
                 if(player.isOnline()&&player.hasResourcePack())packLoaded.add(id);
                 BukkitTask current=packCheckTasks.remove(id);if(current!=null)current.cancel();
-                refreshProfileMenu(player);
+                if(player.isOnline())refreshProfileMenu(player);
             }
         },20,20);
         packCheckTasks.put(id,task);
