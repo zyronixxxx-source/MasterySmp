@@ -199,7 +199,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         }
     }
     private void openMenu(Player p){
-        ensureProfile(p);Profile pr=profile(p);Inventory inv=Bukkit.createInventory(null,45,"§0✦ MASTERY PROFILE");
+        ensureProfile(p);Profile pr=profile(p);Inventory inv=Bukkit.createInventory(null,45,LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE"));
         ItemStack filler=item(Material.BLACK_STAINED_GLASS_PANE," ");for(int i=0;i<45;i++)inv.setItem(i,filler);
         if(pr.mastery!=null){Mastery m=pr.mastery;inv.setItem(13,modelItem(m.icon,m.name().toLowerCase(Locale.ROOT)+"_token",m.color+"§l"+m.label+" MASTERY","§7Your assigned path.","§7Level: §f"+pr.level,"§7XP: §f"+pr.xp+" / "+xpRequired(pr.level),"§7Ultimate: §d"+(int)pr.charge+"%"));inv.setItem(20,modelItem(Material.ENCHANTED_BOOK,m.name().toLowerCase(Locale.ROOT)+"_passive","§bPassive: §f"+m.passive,"§7Always active; mastery-owned."));inv.setItem(22,modelItem(Material.NETHER_STAR,m.name().toLowerCase(Locale.ROOT)+"_active","§dActive: §f"+m.active,"§7Click to activate"));inv.setItem(24,modelItem(Material.NETHER_STAR,m.name().toLowerCase(Locale.ROOT)+"_ultimate","§5Ultimate: §f"+m.ultimate,"§7Use /mastery ultimate when fully charged"));inv.setItem(31,item(Material.EXPERIENCE_BOTTLE,"§aProgression","§7Earn XP through combat and abilities."));}
         p.openInventory(inv);
