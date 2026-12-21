@@ -46,6 +46,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private final Map<UUID,Profile> profiles=new HashMap<>();
     private final Map<UUID,BukkitTask> visualTasks=new HashMap<>();
     private final Map<UUID,UUID> projectileOwners=new HashMap<>();
+    private final Map<UUID,Long> movementVisualReady=new HashMap<>();
     private File dataFile; private YamlConfiguration data; private MasteryVisualEffectManager visuals;
     private NamespacedKey masteryKey;
     private BukkitTask autosaveTask, hudTask;
@@ -89,7 +90,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         Profile pr=profile(p);if(pr.mastery==null&&getConfig().getBoolean("settings.assign-on-first-join",true)){Mastery[] all=Mastery.values();pr.mastery=all[ThreadLocalRandom.current().nextInt(all.length)];p.getPersistentDataContainer().set(masteryKey,PersistentDataType.STRING,pr.mastery.name());p.sendMessage("§8§lMASTERY §7» "+pr.mastery.color+"Your path has awakened: §l"+pr.mastery.label+"§r"+pr.mastery.color+"!");visuals.activation(p);}
     }
     @EventHandler public void onJoin(PlayerJoinEvent e){ensureProfile(e.getPlayer());}
-    @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();for(UUID projectile:new ArrayList<>(projectileOwners.keySet()))if(e.getPlayer().getUniqueId().equals(projectileOwners.get(projectile))){BukkitTask task=visualTasks.remove(projectile);if(task!=null)task.cancel();projectileOwners.remove(projectile);}saveProfiles();}
+    @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();movementVisualReady.remove(e.getPlayer().getUniqueId());for(UUID projectile:new ArrayList<>(projectileOwners.keySet()))if(e.getPlayer().getUniqueId().equals(projectileOwners.get(projectile))){BukkitTask task=visualTasks.remove(projectile);if(task!=null)task.cancel();projectileOwners.remove(projectile);}saveProfiles();}
     @EventHandler public void onMobDeath(EntityDeathEvent e){
         // PlayerDeathEvent extends EntityDeathEvent, so keep player rewards in onDeath.
         if(e.getEntity() instanceof Player)return;
@@ -150,9 +151,10 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         // A teleport can change worlds; Location#distanceSquared rejects cross-world pairs.
         Location to=e.getTo();
         if(to==null||e.getFrom().getWorld()!=to.getWorld())return;
-        Profile p=profile(e.getPlayer());
-        if(p.mastery==Mastery.SURVIVAL&&e.getPlayer().isSprinting()&&e.getFrom().distanceSquared(to)>.05&&ThreadLocalRandom.current().nextInt(4)==0){
-            visuals.effect(e.getPlayer(),MasteryVisualEffectManager.EventType.MOVEMENT,e.getPlayer().getLocation());
+        Player player=e.getPlayer();Profile p=profile(player);long now=System.currentTimeMillis();
+        if(p.mastery==Mastery.SURVIVAL&&player.isSprinting()&&e.getFrom().distanceSquared(to)>.05&&now>=movementVisualReady.getOrDefault(player.getUniqueId(),0L)){
+            movementVisualReady.put(player.getUniqueId(),now+250L);
+            visuals.effect(player,MasteryVisualEffectManager.EventType.MOVEMENT,player.getLocation());
         }
     }
     @EventHandler public void onInventory(InventoryClickEvent e){if(!(e.getWhoClicked() instanceof Player p))return;if(!e.getView().title().equals(LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE")))return;e.setCancelled(true);if(e.getRawSlot()==22){p.closeInventory();activate(p,false);}if(e.getRawSlot()==24){p.closeInventory();activate(p,true);}}
