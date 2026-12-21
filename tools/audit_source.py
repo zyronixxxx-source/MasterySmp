@@ -23,6 +23,7 @@ checks = {
     "ultimate duration setting is honored": 'ult?"abilities.ultimate.duration":"abilities.active.duration"' in source,
     "inactive draft YAML files are not copied to live config": 'saveResource("masteries.yml"' not in source and 'saveResource("abilities.yml"' not in source,
     "admin reload reschedules configured intervals": 'case "reload" -> {reloadConfig();scheduleTasks();' in source,
+    "inventory GUI uses current Adventure title API": ".getTitle()" not in source and ".title().equals(LegacyComponentSerializer.legacySection().deserialize(" in source,
 }
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
