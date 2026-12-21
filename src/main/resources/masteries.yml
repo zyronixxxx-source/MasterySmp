@@ -1,0 +1,6 @@
+masteries:
+  SWORD: { name: 'Sword', color: '#55D7FF', passive: 'Combo Flow', active: 'Rift Slash', ultimate: 'Eclipse' }
+  AXE: { name: 'Axe', color: '#FF9A45', passive: 'Heavy Momentum', active: 'Quake', ultimate: 'Cataclysm' }
+  BOW: { name: 'Bow', color: '#B58CFF', passive: 'Far Sight', active: 'Phantom Volley', ultimate: 'Starfall' }
+  SHIELD: { name: 'Shield', color: '#55E6B0', passive: 'Fortify', active: 'Aegis Pulse', ultimate: 'Bastion' }
+  SURVIVAL: { name: 'Survival', color: '#A7D66B', passive: 'Adaptation', active: 'Second Wind', ultimate: 'Wildheart' }

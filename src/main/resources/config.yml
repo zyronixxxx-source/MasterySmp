@@ -1,0 +1,30 @@
+settings:
+  assign-on-first-join: true
+  autosave-seconds: 60
+  hud-update-ticks: 10
+  ultimate-charge-per-hit: 8.0
+  ultimate-charge-per-kill: 25.0
+  xp-per-player-kill: 35
+  xp-per-hostile-kill: 8
+  xp-per-ability-use: 3
+  max-level: 50
+particles:
+  enabled: true
+  density: 1.0
+  radius: 40
+sounds:
+  enabled: true
+hud:
+  enabled: true
+  show-cooldown: true
+abilities:
+  active-cooldown-seconds: 18
+  ultimate-cooldown-seconds: 90
+  ultimate-charge-required: 100
+  duration-seconds: 5
+  range: 7.0
+  damage: 3.0
+progression:
+  base-xp: 100
+  xp-per-level: 75
+  max-level: 50

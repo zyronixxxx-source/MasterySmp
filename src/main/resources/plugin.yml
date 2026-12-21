@@ -1,0 +1,18 @@
+name: MasterySMP
+version: 1.0.0
+main: dev.zyronix.masterysmp.MasterySMP
+api-version: '26.2'
+author: Zyrnoix
+description: Five-path mastery progression, abilities and mastery-owned combat visuals.
+commands:
+  mastery:
+    description: Open your mastery profile and use abilities.
+    usage: /mastery [info|stats|ability|admin]
+    aliases: [ms]
+permissions:
+  masterysmp.admin:
+    description: Manage player masteries and plugin configuration.
+    default: op
+  masterysmp.use:
+    description: Use mastery abilities.
+    default: true

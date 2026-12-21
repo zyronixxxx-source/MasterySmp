@@ -1,0 +1,15 @@
+# All values can be changed without recompiling.
+active:
+  cooldown: 18
+  duration: 5
+ultimate:
+  cooldown: 90
+  charge: 100
+  duration: 5
+combat:
+  damage: 3.0
+  range: 7.0
+shield:
+  reduction: 0.35
+survival:
+  heal: 4.0

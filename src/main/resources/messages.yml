@@ -1,0 +1,7 @@
+prefix: '<gradient:#8B5CFF:#39C5FF>[MASTERY]</gradient> '
+assigned: '<green>Your path has awakened: <mastery>.'
+no-mastery: '<red>You do not have a mastery yet.'
+no-permission: '<red>You do not have permission.'
+cooldown: '<red>Ability ready in <time>s.'
+ultimate-not-ready: '<red>Your ultimate needs more charge.'
+level-up: '<gradient:#8B5CFF:#39C5FF>Mastery level increased to <level>!</gradient>'

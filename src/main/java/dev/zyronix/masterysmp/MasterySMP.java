@@ -1,0 +1,210 @@
+package dev.zyronix.masterysmp;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.*;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.command.*;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.*;
+import org.bukkit.event.*;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.*;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.*;
+import org.bukkit.inventory.*;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+
+public final class MasterySMP extends JavaPlugin implements Listener, CommandExecutor, TabCompleter {
+    enum Mastery {
+        SWORD("Sword", "§b", "Combo Flow", "Rift Slash", "Eclipse", Material.IRON_SWORD),
+        AXE("Axe", "§6", "Heavy Momentum", "Quake", "Cataclysm", Material.IRON_AXE),
+        BOW("Bow", "§d", "Far Sight", "Phantom Volley", "Starfall", Material.BOW),
+        SHIELD("Shield", "§a", "Fortify", "Aegis Pulse", "Bastion", Material.SHIELD),
+        SURVIVAL("Survival", "§2", "Adaptation", "Second Wind", "Wildheart", Material.GOLDEN_APPLE);
+        final String label, color, passive, active, ultimate; final Material icon;
+        Mastery(String label,String color,String passive,String active,String ultimate,Material icon){this.label=label;this.color=color;this.passive=passive;this.active=active;this.ultimate=ultimate;this.icon=icon;}
+        static Mastery parse(String s){try{return valueOf(s.toUpperCase(Locale.ROOT));}catch(Exception e){return null;}}
+    }
+    static final class Profile {
+        Mastery mastery; int level=1; long xp=0; double charge=0; long activeReady=0, ultimateReady=0; int combo=0; long lastHit=0;
+    }
+    private final Map<UUID,Profile> profiles=new HashMap<>();
+    private final Map<UUID,Long> shieldUntil=new HashMap<>();
+    private final Map<UUID,BukkitTask> visualTasks=new HashMap<>();
+    private File dataFile; private YamlConfiguration data; private MasteryVisualEffectManager visuals;
+    private NamespacedKey masteryKey;
+
+    @Override public void onEnable(){
+        saveDefaultConfig(); saveResource("masteries.yml",false); saveResource("abilities.yml",false); saveResource("messages.yml",false);
+        masteryKey=new NamespacedKey(this,"mastery"); visuals=new MasteryVisualEffectManager(this);
+        loadProfiles(); Bukkit.getPluginManager().registerEvents(this,this);
+        Objects.requireNonNull(getCommand("mastery")).setExecutor(this); Objects.requireNonNull(getCommand("mastery")).setTabCompleter(this);
+        long autosave=Math.max(20,getConfig().getLong("settings.autosave-seconds",60)*20);
+        Bukkit.getScheduler().runTaskTimer(this,this::saveProfiles,autosave,autosave);
+        long hud=Math.max(5,getConfig().getLong("settings.hud-update-ticks",10));
+        Bukkit.getScheduler().runTaskTimer(this,this::updateHud,hud,hud);
+        for(Player p:Bukkit.getOnlinePlayers()) ensureProfile(p);
+        getLogger().info("Mastery SMP enabled: five mastery paths loaded.");
+    }
+    @Override public void onDisable(){for(BukkitTask task:visualTasks.values())task.cancel();visualTasks.clear();saveProfiles();}
+    private void loadProfiles(){
+        dataFile=new File(getDataFolder(),"players.yml"); if(!getDataFolder().exists())getDataFolder().mkdirs();
+        data=YamlConfiguration.loadConfiguration(dataFile);
+        for(String id:data.getKeys(false)){try{UUID uuid=UUID.fromString(id);Profile p=new Profile();p.mastery=Mastery.parse(data.getString(id+".mastery",""));p.level=data.getInt(id+".level",1);p.xp=data.getLong(id+".xp",0);p.charge=data.getDouble(id+".charge",0);if(p.mastery!=null)profiles.put(uuid,p);}catch(Exception ignored){}}
+    }
+    private void saveProfiles(){
+        if(data==null)return;
+        for(var entry:profiles.entrySet()){String k=entry.getKey().toString();Profile p=entry.getValue();data.set(k+".mastery",p.mastery==null?null:p.mastery.name());data.set(k+".level",p.level);data.set(k+".xp",p.xp);data.set(k+".charge",p.charge);}
+        try{data.save(dataFile);}catch(IOException e){getLogger().severe("Could not save player data: "+e.getMessage());}
+    }
+    private Profile profile(Player p){return profiles.computeIfAbsent(p.getUniqueId(),id->new Profile());}
+    private void ensureProfile(Player p){
+        Profile pr=profile(p);if(pr.mastery==null&&getConfig().getBoolean("settings.assign-on-first-join",true)){Mastery[] all=Mastery.values();pr.mastery=all[ThreadLocalRandom.current().nextInt(all.length)];p.getPersistentDataContainer().set(masteryKey,PersistentDataType.STRING,pr.mastery.name());p.sendMessage("§8§lMASTERY §7» "+pr.mastery.color+"Your path has awakened: §l"+pr.mastery.label+"§r"+pr.mastery.color+"!");visuals.activation(p);}
+    }
+    @EventHandler public void onJoin(PlayerJoinEvent e){ensureProfile(e.getPlayer());}
+    @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();saveProfiles();}
+    @EventHandler public void onDeath(PlayerDeathEvent e){
+        Player killer=e.getEntity().getKiller();if(killer!=null&&killer!=e.getEntity()){addCharge(killer,getConfig().getDouble("settings.ultimate-charge-per-kill",25));gainXp(killer,getConfig().getInt("settings.xp-per-player-kill",35));visuals.effect(killer,MasteryVisualEffectManager.EventType.KILL,killer.getLocation());}
+    }
+    @EventHandler public void onDamage(EntityDamageByEntityEvent e){
+        if(e.isCancelled())return;
+        Player attacker=resolvePlayer(e.getDamager()); Player defender=e.getEntity() instanceof Player p?p:null;
+        if(attacker!=null&&attacker!=defender){
+            Profile a=profile(attacker);ensureProfile(attacker);
+            if(a.mastery!=null){
+                visuals.effect(attacker,MasteryVisualEffectManager.EventType.ATTACK,e.getEntity().getLocation());
+                addCharge(attacker,getConfig().getDouble("settings.ultimate-charge-per-hit",8));
+                long now=System.currentTimeMillis();
+                if(a.mastery==Mastery.SWORD){a.combo=now-a.lastHit<1800?a.combo+1:1;a.lastHit=now;if(a.combo>=3){e.setDamage(e.getDamage()+0.8);attacker.getWorld().spawnParticle(Particle.CRIT,e.getEntity().getLocation().add(0,1,0),8,.25,.3,.25,.1);}}
+                if(a.mastery==Mastery.AXE&&e.getDamager() instanceof Player){e.setDamage(e.getDamage()+0.35);}
+                if(a.mastery==Mastery.BOW&&e.getDamager() instanceof Projectile){e.setDamage(e.getDamage()+0.75);}
+                if(defender!=null){gainXp(attacker,1);if(a.mastery==Mastery.BOW)attacker.playSound(attacker.getLocation(),"entity.arrow.hit_player",.35f,1.5f);}
+            }
+        }
+        if(defender!=null){
+            ensureProfile(defender);Profile d=profile(defender);
+            if(d.mastery!=null){
+                if(d.mastery==Mastery.SHIELD&&defender.isBlocking()){e.setDamage(e.getDamage()*(1.0-getConfig().getDouble("abilities.shield.reduction",.35)));visuals.effect(defender,MasteryVisualEffectManager.EventType.BLOCK,defender.getLocation());if(attacker!=null){Vector push=attacker.getLocation().toVector().subtract(defender.getLocation().toVector()).normalize().multiply(.35);attacker.setVelocity(attacker.getVelocity().add(push));}}
+                else visuals.effect(defender,MasteryVisualEffectManager.EventType.HURT,defender.getLocation());
+                if(d.mastery==Mastery.SURVIVAL&&defender.getHealth()<defender.getAttribute(Attribute.MAX_HEALTH).getValue()*.35)e.setDamage(e.getDamage()*.92);
+            }
+        }
+    }
+    private Player resolvePlayer(Entity entity){if(entity instanceof Player p)return p;if(entity instanceof Projectile projectile&&projectile.getShooter() instanceof Player p)return p;return null;}
+    @EventHandler public void onProjectileLaunch(ProjectileLaunchEvent e){
+        if(e.getEntity().getShooter() instanceof Player p){ensureProfile(p);if(profile(p).mastery==Mastery.BOW){UUID id=e.getEntity().getUniqueId();BukkitTask task=Bukkit.getScheduler().runTaskTimer(this,()->{if(!e.getEntity().isValid()){BukkitTask t=visualTasks.remove(id);if(t!=null)t.cancel();return;}visuals.projectileTrail(p,e.getEntity().getLocation());},1,2);visualTasks.put(id,task);}}
+    }
+    @EventHandler public void onProjectileHit(ProjectileHitEvent e){
+        if(e.getEntity().getShooter() instanceof Player p){BukkitTask t=visualTasks.remove(e.getEntity().getUniqueId());if(t!=null)t.cancel();visuals.effect(p,MasteryVisualEffectManager.EventType.PROJECTILE_IMPACT,e.getEntity().getLocation());}
+    }
+    @EventHandler public void onInteract(PlayerInteractEvent e){
+        if(!e.getPlayer().isSneaking())return;
+        if(e.getAction()!=Action.RIGHT_CLICK_AIR&&e.getAction()!=Action.RIGHT_CLICK_BLOCK)return;
+        if(activate(e.getPlayer(),false))e.setCancelled(true);
+    }
+    @EventHandler public void onMove(PlayerMoveEvent e){
+        Profile p=profile(e.getPlayer());if(p.mastery==Mastery.SURVIVAL&&e.getPlayer().isSprinting()&&e.getFrom().distanceSquared(e.getTo())>.05&&ThreadLocalRandom.current().nextInt(4)==0)visuals.effect(e.getPlayer(),MasteryVisualEffectManager.EventType.MOVEMENT,e.getPlayer().getLocation());
+    }
+    @EventHandler public void onInventory(InventoryClickEvent e){if(!(e.getWhoClicked() instanceof Player p))return;if(!e.getView().getTitle().equals("§0✦ MASTERY PROFILE"))return;e.setCancelled(true);if(e.getRawSlot()==22){p.closeInventory();activate(p,false);}if(e.getRawSlot()==24){p.closeInventory();activate(p,true);}}
+    private boolean activate(Player p,boolean ultimate){
+        ensureProfile(p);Profile pr=profile(p);if(pr.mastery==null)return false;
+        long now=System.currentTimeMillis();long ready=ultimate?pr.ultimateReady:pr.activeReady;
+        if(now<ready){p.sendMessage("§cReady in "+((ready-now+999)/1000)+"s.");return true;}
+        if(ultimate&&pr.charge<getConfig().getDouble("abilities.ultimate.charge",100)){p.sendMessage("§cYour ultimate needs more charge.");return true;}
+        if(ultimate){pr.charge=0;pr.ultimateReady=now+getConfig().getLong("abilities.ultimate.cooldown",90)*1000L;}else pr.activeReady=now+getConfig().getLong("abilities.active.cooldown",18)*1000L;
+        runAbility(p,pr.mastery,ultimate);gainXp(p,getConfig().getInt("settings.xp-per-ability-use",3));return true;
+    }
+    private void runAbility(Player p,Mastery m,boolean ult){
+        Location origin=p.getLocation();double range=getConfig().getDouble("abilities.combat.range",7);double damage=getConfig().getDouble("abilities.combat.damage",3);
+        visuals.effect(p,ult?MasteryVisualEffectManager.EventType.ULTIMATE:MasteryVisualEffectManager.EventType.ACTIVE,origin);
+        p.sendMessage("§8§lMASTERY §7» "+m.color+(ult?m.ultimate:m.active)+" §factivated!");
+        switch(m){
+            case SWORD -> {if(!ult){Vector dir=p.getLocation().getDirection().setY(0).normalize();for(int i=1;i<=5;i++){Location point=origin.clone().add(dir.clone().multiply(i));damageNearby(p,point,1.5,damage);}}else{for(Entity ent:p.getNearbyEntities(range,3,range))if(ent instanceof LivingEntity l&&l!=p){l.damage(damage+2,p);l.setVelocity(l.getVelocity().add(new Vector(0,.25,0)));}}}
+            case AXE -> {double r=ult?range+2:range;for(Entity ent:p.getNearbyEntities(r,3,r))if(ent instanceof LivingEntity l&&l!=p){l.damage(damage+(ult?3:1),p);Vector knock=l.getLocation().toVector().subtract(origin.toVector()).normalize().multiply(ult?1.15:.65);knock.setY(.28);l.setVelocity(l.getVelocity().add(knock));}}
+            case BOW -> {if(!ult){for(int i=-1;i<=1;i++){Arrow a=p.launchProjectile(Arrow.class);Vector v=p.getEyeLocation().getDirection().clone().rotateAroundY(i*.12).normalize().multiply(2.4);a.setVelocity(v);a.setDamage(2.5);a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);}}else{for(int i=0;i<5;i++){Arrow a=p.launchProjectile(Arrow.class);a.setVelocity(p.getEyeLocation().getDirection().clone().rotateAroundY((i-2)*.18).multiply(2.7));a.setDamage(3.5);a.setFireTicks(20);a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);}}}
+            case SHIELD -> {int ticks=(int)(getConfig().getLong("abilities.active.duration",5)*20);if(ult)ticks*=2;p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION,ticks,ult?2:0));shieldUntil.put(p.getUniqueId(),System.currentTimeMillis()+ticks*50L);for(Entity ent:p.getNearbyEntities(ult?range:3,3,ult?range:3))if(ent instanceof Player ally&&ally!=p){ally.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}}
+            case SURVIVAL -> {double heal=ult?8:getConfig().getDouble("abilities.survival.heal",4);p.setHealth(Math.min(p.getAttribute(Attribute.MAX_HEALTH).getValue(),p.getHealth()+heal));int ticks=(int)(getConfig().getLong("abilities.active.duration",5)*20)*(ult?2:1);p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,ticks,ult?1:0));p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}
+        }
+        if(ult)p.sendTitle("§d✦ ULTIMATE","§f"+m.ultimate,5,35,10);
+    }
+    private void damageNearby(Player owner,Location center,double radius,double damage){for(Entity ent:owner.getWorld().getNearbyEntities(center,radius,radius,radius))if(ent instanceof LivingEntity l&&l!=owner)l.damage(damage,owner);}
+    private void addCharge(Player p,double amount){Profile pr=profile(p);pr.charge=Math.min(100,pr.charge+amount);}
+    private void gainXp(Player p,int amount){if(amount<=0)return;Profile pr=profile(p);if(pr.mastery==null)return;pr.xp+=amount;while(pr.level<getConfig().getInt("progression.max-level",50)&&pr.xp>=xpRequired(pr.level)){pr.xp-=xpRequired(pr.level);pr.level++;p.sendMessage("§d✦ Mastery level increased to §f"+pr.level+"§d!");p.playSound(p.getLocation(),"entity.player.levelup",.6f,1.4f);}}
+    private long xpRequired(int level){return getConfig().getLong("progression.base-xp",100)+(long)(level-1)*getConfig().getLong("progression.xp-per-level",75);}
+    private void updateHud(){if(!getConfig().getBoolean("hud.enabled",true))return;for(Player p:Bukkit.getOnlinePlayers()){Profile pr=profile(p);if(pr.mastery==null)continue;long remain=Math.max(0,(pr.activeReady-System.currentTimeMillis()+999)/1000);String bar="§8✦ "+pr.mastery.color+pr.mastery.label+" §7Lv."+pr.level+" §8│ §b"+pr.mastery.active+" "+(remain>0?"§c"+remain+"s":"§aREADY")+" §8│ §dULT "+(int)pr.charge+"%"+(pr.charge>=100?" §d✦":"");p.sendActionBar(Component.text(bar));}}
+    private void openMenu(Player p){
+        ensureProfile(p);Profile pr=profile(p);Inventory inv=Bukkit.createInventory(null,45,"§0✦ MASTERY PROFILE");
+        ItemStack filler=item(Material.BLACK_STAINED_GLASS_PANE," ");for(int i=0;i<45;i++)inv.setItem(i,filler);
+        if(pr.mastery!=null){Mastery m=pr.mastery;inv.setItem(13,item(m.icon,m.color+"§l"+m.label+" MASTERY","§7Your assigned path.","§7Level: §f"+pr.level,"§7XP: §f"+pr.xp+" / "+xpRequired(pr.level),"§7Ultimate: §d"+(int)pr.charge+"%"));inv.setItem(20,item(Material.ENCHANTED_BOOK,"§bPassive: §f"+m.passive,"§7Always active; mastery-owned."));inv.setItem(22,item(Material.NETHER_STAR,"§dActive: §f"+m.active,"§7Click to activate"));inv.setItem(24,item(Material.NETHER_STAR,"§5Ultimate: §f"+m.ultimate,"§7Sneak + right-click to activate ultimate"));inv.setItem(31,item(Material.EXPERIENCE_BOTTLE,"§aProgression","§7Earn XP through combat and abilities."));}
+        p.openInventory(inv);
+    }
+    private ItemStack item(Material mat,String name,String... lore){ItemStack stack=new ItemStack(mat);ItemMeta meta=stack.getItemMeta();meta.displayName(Component.text(name.replace('§','§')));List<Component> lines=new ArrayList<>();for(String s:lore)lines.add(Component.text(s));meta.lore(lines);stack.setItemMeta(meta);return stack;}
+    @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
+        if(!(sender instanceof Player p)){if(args.length>=3&&args[0].equalsIgnoreCase("admin"))return admin(sender,args);sender.sendMessage("Player only.");return true;}
+        if(args.length==0){openMenu(p);return true;}
+        switch(args[0].toLowerCase(Locale.ROOT)){
+            case "info" -> {ensureProfile(p);Profile pr=profile(p);p.sendMessage(pr.mastery==null?"§cNo mastery assigned.":"§8§lMASTERY §7» "+pr.mastery.color+pr.mastery.label+" §7| Level "+pr.level+" | "+pr.mastery.passive+" / "+pr.mastery.active+" / "+pr.mastery.ultimate);}
+            case "stats" -> {Profile pr=profile(p);p.sendMessage("§dLevel §f"+pr.level+" §7• XP §f"+pr.xp+" §7• Ultimate §f"+(int)pr.charge+"%");}
+            case "ability" -> activate(p,false);
+            case "ultimate" -> activate(p,true);
+            case "admin" -> {if(!p.hasPermission("masterysmp.admin")){p.sendMessage("§cNo permission.");return true;}return admin(sender,args);}
+            default -> openMenu(p);
+        }return true;
+    }
+    private boolean admin(CommandSender sender,String[] args){
+        if(!sender.hasPermission("masterysmp.admin")){sender.sendMessage("§cNo permission.");return true;}
+        if(args.length<2){sender.sendMessage("§c/mastery admin <assign|reset|reload|givexp> ...");return true;}
+        switch(args[1].toLowerCase(Locale.ROOT)){
+            case "reload" -> {reloadConfig();sender.sendMessage("§aMastery SMP configuration reloaded.");}
+            case "assign" -> {if(args.length<4){sender.sendMessage("§c/mastery admin assign <player> <mastery>");return true;}Player target=Bukkit.getPlayerExact(args[2]);Mastery m=Mastery.parse(args[3]);if(target==null||m==null){sender.sendMessage("§cPlayer or mastery not found.");return true;}Profile pr=profile(target);pr.mastery=m;pr.charge=0;target.getPersistentDataContainer().set(masteryKey,PersistentDataType.STRING,m.name());visuals.activation(target);sender.sendMessage("§aAssigned "+m.label+" to "+target.getName());}
+            case "reset" -> {if(args.length<3)return true;OfflinePlayer target=Bukkit.getOfflinePlayer(args[2]);profiles.remove(target.getUniqueId());data.set(target.getUniqueId().toString(),null);sender.sendMessage("§aProfile reset. Player receives a new random mastery on next join.");}
+            case "givexp" -> {if(args.length<4)return true;Player target=Bukkit.getPlayerExact(args[2]);try{int amount=Integer.parseInt(args[3]);if(target==null||amount<1||amount>1000000)throw new IllegalArgumentException();gainXp(target,amount);sender.sendMessage("§aGranted "+amount+" mastery XP.");}catch(Exception ex){sender.sendMessage("§cInvalid player or XP amount.");}}
+            default -> sender.sendMessage("§cUnknown admin subcommand.");
+        }saveProfiles();return true;
+    }
+    @Override public List<String> onTabComplete(CommandSender s,Command c,String a,String[] args){
+        if(args.length==1)return List.of("info","stats","ability","ultimate","admin").stream().filter(x->x.startsWith(args[0].toLowerCase())).toList();
+        if(args.length==2&&args[0].equalsIgnoreCase("admin"))return List.of("assign","reset","reload","givexp");
+        if(args.length==3&&args[0].equalsIgnoreCase("admin")&&args[1].equalsIgnoreCase("assign"))return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+        if(args.length==4&&args[0].equalsIgnoreCase("admin")&&args[1].equalsIgnoreCase("assign"))return Arrays.stream(Mastery.values()).map(m->m.name().toLowerCase()).toList();
+        return Collections.emptyList();
+    }
+
+    final class MasteryVisualEffectManager {
+        enum EventType { ATTACK,HURT,BLOCK,KILL,ACTIVE,ULTIMATE,PROJECTILE_IMPACT,MOVEMENT }
+        private final MasterySMP plugin;
+        MasteryVisualEffectManager(MasterySMP plugin){this.plugin=plugin;}
+        private boolean enabled(){return plugin.getConfig().getBoolean("particles.enabled",true);}
+        private int count(int base){return Math.max(1,(int)Math.round(base*plugin.getConfig().getDouble("particles.density",1)));}
+        private void dust(Player p,Location l,Color color,int amount){if(enabled())p.getWorld().spawnParticle(Particle.DUST,l,count(amount),.22,.25,.22,.01,new Particle.DustOptions(color,1.25f));}
+        void effect(Player owner,EventType type,Location at){
+            Profile pr=profile(owner);Mastery m=pr.mastery;if(m==null||!enabled())return;
+            Location center=at.clone().add(0,.9,0);World w=at.getWorld();Color c=switch(m){case SWORD->Color.fromRGB(65,205,255);case AXE->Color.fromRGB(255,137,55);case BOW->Color.fromRGB(177,105,255);case SHIELD->Color.fromRGB(70,235,170);case SURVIVAL->Color.fromRGB(155,220,90);};
+            switch(m){
+                case SWORD -> {if(type==EventType.ATTACK||type==EventType.PROJECTILE_IMPACT){w.spawnParticle(Particle.SWEEP_ATTACK,center,1,0,0,0,0);arc(owner,center,c);}else if(type==EventType.ULTIMATE){w.spawnParticle(Particle.SONIC_BOOM,center,1,0,0,0,0);ring(owner,center,c,2.8);}else dust(owner,center,c,7);}
+                case AXE -> {if(type==EventType.ATTACK||type==EventType.ACTIVE||type==EventType.ULTIMATE){w.spawnParticle(Particle.CLOUD,at, count(type==EventType.ULTIMATE?24:12),.7,.08,.7,.12);w.spawnParticle(Particle.CRIT,center,count(8),.3,.3,.3,.15);ring(owner,at,c,type==EventType.ULTIMATE?4:1.7);if(type==EventType.ULTIMATE)w.spawnParticle(Particle.SONIC_BOOM,center,1,0,0,0,0);}else dust(owner,center,c,8);}
+                case BOW -> {if(type==EventType.PROJECTILE_IMPACT||type==EventType.ATTACK){w.spawnParticle(Particle.CRIT,center,count(9),.2,.2,.2,.1);w.spawnParticle(Particle.ELECTRIC_SPARK,center,count(6),.25,.25,.25,.05);}else if(type==EventType.ULTIMATE)w.spawnParticle(Particle.SONIC_BOOM,center,1,0,0,0,0);else w.spawnParticle(Particle.ENCHANT,center,count(8),.3,.3,.3,.6);}
+                case SHIELD -> {if(type==EventType.BLOCK||type==EventType.HURT){w.spawnParticle(Particle.WAX_ON,center,count(8),.35,.35,.35,.05);w.spawnParticle(Particle.ELECTRIC_SPARK,center,count(8),.3,.3,.3,.04);ring(owner,center,c,1.1);}else if(type==EventType.ULTIMATE){w.spawnParticle(Particle.TOTEM_OF_UNDYING,center,count(22),.6,.8,.6,.3);ring(owner,center,c,3.2);}else w.spawnParticle(Particle.GLOW,center,count(5),.3,.4,.3,.01);}
+                case SURVIVAL -> {if(type==EventType.ACTIVE||type==EventType.ULTIMATE){w.spawnParticle(Particle.HEART,center,count(ultCount(type)),.5,.5,.5,.1);w.spawnParticle(Particle.HAPPY_VILLAGER,center,count(12),.5,.5,.5,.1);ring(owner,center,c,1.5);}else if(type==EventType.MOVEMENT)w.spawnParticle(Particle.SOUL_FIRE_FLAME,at,count(3),.18,.08,.18,.01);else{w.spawnParticle(Particle.GLOW,center,count(5),.3,.4,.3,.01);dust(owner,center,c,4);}}
+            }
+            if(plugin.getConfig().getBoolean("sounds.enabled",true)&&(type==EventType.ACTIVE||type==EventType.ULTIMATE||type==EventType.BLOCK)){String sound=switch(m){case SWORD->"entity.player.attack.sweep";case AXE->"entity.generic.explode";case BOW->"entity.arrow.shoot";case SHIELD->"item.shield.block";case SURVIVAL->"block.amethyst_block.chime";};owner.getWorld().playSound(at,sound,.45f,type==EventType.ULTIMATE?1.35f:1f);}
+        }
+        private int ultCount(EventType type){return type==EventType.ULTIMATE?24:10;}
+        void activation(Player p){if(enabled()){effect(p,EventType.ACTIVE,p.getLocation());}}
+        void projectileTrail(Player p,Location at){if(!enabled())return;at.getWorld().spawnParticle(Particle.END_ROD,at,1,0,0,0,0);at.getWorld().spawnParticle(Particle.DUST,at,1,0,0,0,0,new Particle.DustOptions(Color.fromRGB(177,105,255),1f));}
+        private void ring(Player owner,Location center,Color color,double radius){int points=Math.max(12,count(28));for(int i=0;i<points;i++){double a=2*Math.PI*i/points;Location p=center.clone().add(Math.cos(a)*radius,0,Math.sin(a)*radius);owner.getWorld().spawnParticle(Particle.DUST,p,1,0,0,0,0,new Particle.DustOptions(color,1.15f));}}
+        private void arc(Player owner,Location center,Color color){Vector forward=owner.getLocation().getDirection().setY(0).normalize();Vector side=new Vector(-forward.getZ(),0,forward.getX());for(int i=0;i<=12;i++){double a=Math.PI*i/12;Vector v=forward.clone().multiply(Math.cos(a)).add(side.clone().multiply(Math.sin(a)));Location point=center.clone().add(v.multiply(1.15));owner.getWorld().spawnParticle(Particle.END_ROD,point,1,0,0,0,0);owner.getWorld().spawnParticle(Particle.DUST,point,1,0,0,0,0,new Particle.DustOptions(color,1.1f));}}
+    }
+}
