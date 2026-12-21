@@ -17,32 +17,30 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 25
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "25"
-          cache: gradle
 
-      - name: Extract source ZIP
+      - name: Extract source ZIP and inspect project
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p source
           unzip -q MasterySMP-Plugin-Source-26.2.zip -d source
-          echo "Extracted source tree:"
-          find source -maxdepth 3 -type f | sort | head -200
+          echo "===== ZIP FILE TREE ====="
+          find source -maxdepth 5 -type f | sort | head -300
+          echo "===== BUILD FILES ====="
+          find source -type f \( -name gradlew -o -name build.gradle -o -name build.gradle.kts -o -name pom.xml \) -print
 
       - name: Build project
         shell: bash
         run: |
           set -euo pipefail
-          cd source
-          ROOT="$(find . -type f \\( -name gradlew -o -name build.gradle -o -name build.gradle.kts -o -name pom.xml \\) -printf '%h\\n' | sort | head -1)"
+          ROOT="$(find source -type f \( -name gradlew -o -name build.gradle -o -name build.gradle.kts -o -name pom.xml \) -print -quit | xargs -r dirname)"
           if [ -z "$ROOT" ]; then
             echo "::error::No Gradle or Maven build file found in the uploaded ZIP."
-            echo "Top-level contents:"
-            find . -maxdepth 4 -type f | sort | head -300
             exit 1
           fi
           cd "$ROOT"
@@ -51,11 +49,15 @@ jobs:
             chmod +x ./gradlew
             ./gradlew --no-daemon clean build
           elif [ -f ./pom.xml ]; then
-            mvn -B -DskipTests=false package
-          elif command -v gradle >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y maven
+            mvn -B package
+          elif [ -f ./build.gradle ] || [ -f ./build.gradle.kts ]; then
+            sudo apt-get update
+            sudo apt-get install -y gradle
             gradle --no-daemon clean build
           else
-            echo "::error::Gradle wrapper is missing and no system Gradle is available."
+            echo "::error::Could not identify a supported build entry point."
             exit 1
           fi
 
@@ -63,13 +65,14 @@ jobs:
         if: always()
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p deliverables
-          find source -type f \\( -path "*/build/libs/*.jar" -o -path "*/target/*.jar" -o -iname "*.zip" \\) \\
-            ! -iname "*-sources.jar" ! -iname "*-javadoc.jar" -exec cp --parents {} deliverables/ \\;
-          find source -type f \( -name "*.gradle" -o -name "*.gradle.kts" -o -name "pom.xml" \) -print
-          if [ -z "$(find deliverables -type f -name '*.jar' -print -quit)" ]; then
-            echo "No JAR produced. Check the build logs and project structure."
+          if [ -d source ]; then
+            find source -type f \( -path "*/build/libs/*.jar" -o -path "*/target/*.jar" \) ! -iname "*-sources.jar" ! -iname "*-javadoc.jar" -exec cp --parents {} deliverables/ \;
+            find source -type f \( -iname "*.zip" -o -iname "*.mcpack" \) -exec cp --parents {} deliverables/ \;
           fi
+          echo "===== DELIVERABLES ====="
+          find deliverables -type f -print || true
 
       - name: Upload JAR and resource-pack artifacts
         if: always()
