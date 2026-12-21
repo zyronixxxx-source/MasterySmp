@@ -46,20 +46,31 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private final Map<UUID,UUID> projectileOwners=new HashMap<>();
     private File dataFile; private YamlConfiguration data; private MasteryVisualEffectManager visuals;
     private NamespacedKey masteryKey;
+    private BukkitTask autosaveTask, hudTask;
 
     @Override public void onEnable(){
         saveDefaultConfig();
         masteryKey=new NamespacedKey(this,"mastery"); visuals=new MasteryVisualEffectManager(this);
         loadProfiles(); Bukkit.getPluginManager().registerEvents(this,this);
         Objects.requireNonNull(getCommand("mastery")).setExecutor(this); Objects.requireNonNull(getCommand("mastery")).setTabCompleter(this);
-        long autosave=Math.max(20,getConfig().getLong("settings.autosave-seconds",60)*20);
-        Bukkit.getScheduler().runTaskTimer(this,this::saveProfiles,autosave,autosave);
-        long hud=Math.max(5,getConfig().getLong("settings.hud-update-ticks",10));
-        Bukkit.getScheduler().runTaskTimer(this,this::updateHud,hud,hud);
+        scheduleTasks();
         for(Player p:Bukkit.getOnlinePlayers()) ensureProfile(p);
         getLogger().info("Mastery SMP enabled: five mastery paths loaded.");
     }
-    @Override public void onDisable(){for(BukkitTask task:visualTasks.values())task.cancel();visualTasks.clear();saveProfiles();}
+    private void scheduleTasks(){
+        if(autosaveTask!=null)autosaveTask.cancel();
+        if(hudTask!=null)hudTask.cancel();
+        long autosaveSeconds=Math.max(1,Math.min(86400,getConfig().getLong("settings.autosave-seconds",60)));
+        long autosaveTicks=autosaveSeconds*20L;
+        autosaveTask=Bukkit.getScheduler().runTaskTimer(this,this::saveProfiles,autosaveTicks,autosaveTicks);
+        long hudTicks=Math.max(5,Math.min(1200,getConfig().getLong("settings.hud-update-ticks",10)));
+        hudTask=Bukkit.getScheduler().runTaskTimer(this,this::updateHud,hudTicks,hudTicks);
+    }
+    @Override public void onDisable(){
+        if(autosaveTask!=null)autosaveTask.cancel();
+        if(hudTask!=null)hudTask.cancel();
+        for(BukkitTask task:visualTasks.values())task.cancel();visualTasks.clear();saveProfiles();
+    }
     private void loadProfiles(){
         dataFile=new File(getDataFolder(),"players.yml"); if(!getDataFolder().exists())getDataFolder().mkdirs();
         data=YamlConfiguration.loadConfiguration(dataFile);
@@ -215,7 +226,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         if(!sender.hasPermission("masterysmp.admin")){sender.sendMessage("§cNo permission.");return true;}
         if(args.length<2){sender.sendMessage("§c/mastery admin <assign|reset|reload|givexp> ...");return true;}
         switch(args[1].toLowerCase(Locale.ROOT)){
-            case "reload" -> {reloadConfig();sender.sendMessage("§aMastery SMP configuration reloaded.");}
+            case "reload" -> {reloadConfig();scheduleTasks();sender.sendMessage("§aMastery SMP configuration reloaded.");}
             case "assign" -> {if(args.length<4){sender.sendMessage("§c/mastery admin assign <player> <mastery>");return true;}Player target=Bukkit.getPlayerExact(args[2]);Mastery m=Mastery.parse(args[3]);if(target==null||m==null){sender.sendMessage("§cPlayer or mastery not found.");return true;}Profile pr=profile(target);pr.mastery=m;pr.charge=0;target.getPersistentDataContainer().set(masteryKey,PersistentDataType.STRING,m.name());visuals.activation(target);sender.sendMessage("§aAssigned "+m.label+" to "+target.getName());}
             case "reset" -> {if(args.length<3)return true;OfflinePlayer target=Bukkit.getOfflinePlayer(args[2]);profiles.remove(target.getUniqueId());data.set(target.getUniqueId().toString(),null);sender.sendMessage("§aProfile reset. Player receives a new random mastery on next join.");}
             case "givexp" -> {if(args.length<4)return true;Player target=Bukkit.getPlayerExact(args[2]);try{int amount=Integer.parseInt(args[3]);if(target==null||amount<1||amount>1000000)throw new IllegalArgumentException();gainXp(target,amount);sender.sendMessage("§aGranted "+amount+" mastery XP.");}catch(Exception ex){sender.sendMessage("§cInvalid player or XP amount.");}}
