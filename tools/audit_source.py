@@ -37,6 +37,7 @@ checks = {
     "HUD ownership is cleared on quit and plugin disable": "hudPlayers.remove(e.getPlayer().getUniqueId())" in source and "for(UUID id:hudPlayers)" in source and "hudPlayers.clear()" in source,
     "inventory drag event import exists": "import org.bukkit.event.inventory.InventoryDragEvent;" in source,
     "profile GUI drag protection": "onInventoryDrag(InventoryDragEvent e)" in source and "e.setCancelled(true)" in source[source.index("onInventoryDrag(InventoryDragEvent e)"):source.index("private boolean activate")],
+    "foreign inventory cannot spoof mastery menu by title": "getView().title().equals" not in source and "getTopInventory().getHolder() instanceof MasteryMenuHolder" in source,
     "console admin subcommands accepted": 'args.length>=2&&args[0].equalsIgnoreCase("admin")' in source,
     "reassigning mastery clears stale cooldown and combo": "pr.activeReady=0;pr.ultimateReady=0;pr.combo=0;pr.lastHit=0;" in source,
     "projectile impact restricted to Bow mastery": "if(profile(p).mastery==Mastery.BOW)visuals.effect" in source,
@@ -63,9 +64,9 @@ checks = {
     "ultimate duration setting is honored": 'ult?"abilities.ultimate.duration":"abilities.active.duration"' in source,
     "inactive draft YAML files are not copied to live config": 'saveResource("masteries.yml"' not in source and 'saveResource("abilities.yml"' not in source,
     "admin reload reschedules configured intervals": 'case "reload" -> {reloadConfig();scheduleTasks();' in source,
-    "inventory GUI uses current Adventure title API": ".getTitle()" not in source and ".title().equals(LegacyComponentSerializer.legacySection().deserialize(" in source,
+    "inventory GUI uses unspoofable holder identity": "getTopInventory().getHolder() instanceof MasteryMenuHolder" in source and "class MasteryMenuHolder implements InventoryHolder" in source,
     "ultimate uses Adventure title API": ".sendTitle(" not in source and "Title.title(" in source,
-    "inventory creation uses Component title overload": 'Bukkit.createInventory(null,45,LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE"))' in source,
+    "inventory creation uses custom holder and Component title": 'Bukkit.createInventory(holder,45,LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE"))' in source and "holder.setInventory(inv)" in source,
 }
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
