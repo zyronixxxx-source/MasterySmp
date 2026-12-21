@@ -22,6 +22,7 @@ checks = {
     "non-finite numeric config values use safe fallbacks": "Double.isFinite(value)" in source,
     "stored profile level and XP are sanitized": "p.level=Math.max(1,Math.min(10000,data.getInt(id+\".level\",1)))" in source and "p.xp=Math.max(0,data.getLong(id+\".xp\",0))" in source,
     "stored ultimate charge is finite and bounded": "p.charge=finiteClamp(data.getDouble(id+\".charge\",0),0,100,0)" in source,
+    "active and ultimate cooldowns survive restart": "p.activeReady=Math.max(0,data.getLong(id+\".active-ready\",0))" in source and "p.ultimateReady=Math.max(0,data.getLong(id+\".ultimate-ready\",0))" in source and "data.set(k+\".active-ready\",p.activeReady)" in source and "data.set(k+\".ultimate-ready\",p.ultimateReady)" in source,
     "progression XP requirement cannot be zero or negative": "Math.max(1,Math.min(1_000_000_000L,getConfig().getLong(\"progression.base-xp\",100)))" in source,
     "progression maximum level is bounded": "Math.max(1,Math.min(10000,getConfig().getInt(\"progression.max-level\",50)))" in source,
     "survival heal is clamped to valid health range": "finiteClamp(getConfig().getDouble(\"abilities.survival.heal\",4),0,maxHealth,4)" in source,
