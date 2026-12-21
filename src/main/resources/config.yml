@@ -7,7 +7,6 @@ settings:
   xp-per-player-kill: 35
   xp-per-hostile-kill: 8
   xp-per-ability-use: 3
-  max-level: 50
 particles:
   enabled: true
   density: 1.0
