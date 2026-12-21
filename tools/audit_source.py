@@ -7,6 +7,12 @@ builder = Path("tools/build_resource_pack.py").read_text(encoding="utf-8")
 
 checks = {
     "hostile mob XP handler": "onMobDeath(EntityDeathEvent e)" in source and "settings.xp-per-hostile-kill" in source,
+    "self-kills do not award player-kill XP": "killer!=e.getEntity()" in source,
+    "projectile trails stop on impact": "visualTasks.remove(e.getEntity().getUniqueId())" in source and "projectileOwners.remove(e.getEntity().getUniqueId())" in source,
+    "projectile trails stop when owner quits": "for(UUID projectile:new ArrayList<>(projectileOwners.keySet()))" in source and "projectileOwners.remove(projectile)" in source,
+    "visual tasks are cancelled on plugin disable": "for(BukkitTask task:visualTasks.values())task.cancel();visualTasks.clear();" in source,
+    "autosave interval is bounded": "Math.max(1,Math.min(86400,getConfig().getLong(\"settings.autosave-seconds\",60)))" in source,
+    "HUD update interval is bounded": "Math.max(5,Math.min(1200,getConfig().getLong(\"settings.hud-update-ticks\",10)))" in source,
     "passive mobs and players excluded from hostile XP": "if(!(e.getEntity() instanceof Monster))return;" in source,
     "cross-world movement guarded": "e.getFrom().getWorld()!=to.getWorld()" in source,
     "Survival movement particles are throttled": "movementVisualReady.getOrDefault(player.getUniqueId(),0L)" in source and "now+250L" in source,
