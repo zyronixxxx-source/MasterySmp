@@ -25,6 +25,7 @@ checks = {
     "admin reload reschedules configured intervals": 'case "reload" -> {reloadConfig();scheduleTasks();' in source,
     "inventory GUI uses current Adventure title API": ".getTitle()" not in source and ".title().equals(LegacyComponentSerializer.legacySection().deserialize(" in source,
     "ultimate uses Adventure title API": ".sendTitle(" not in source and "Title.title(" in source,
+    "inventory creation uses Component title overload": 'Bukkit.createInventory(null,45,LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE"))' in source,
 }
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
