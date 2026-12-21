@@ -41,7 +41,6 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         Mastery mastery; int level=1; long xp=0; double charge=0; long activeReady=0, ultimateReady=0; int combo=0; long lastHit=0;
     }
     private final Map<UUID,Profile> profiles=new HashMap<>();
-    private final Map<UUID,Long> shieldUntil=new HashMap<>();
     private final Map<UUID,BukkitTask> visualTasks=new HashMap<>();
     private final Map<UUID,UUID> projectileOwners=new HashMap<>();
     private File dataFile; private YamlConfiguration data; private MasteryVisualEffectManager visuals;
@@ -76,6 +75,12 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     }
     @EventHandler public void onJoin(PlayerJoinEvent e){ensureProfile(e.getPlayer());}
     @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();for(UUID projectile:new ArrayList<>(projectileOwners.keySet()))if(e.getPlayer().getUniqueId().equals(projectileOwners.get(projectile))){BukkitTask task=visualTasks.remove(projectile);if(task!=null)task.cancel();projectileOwners.remove(projectile);}saveProfiles();}
+    @EventHandler public void onMobDeath(EntityDeathEvent e){
+        // PlayerDeathEvent extends EntityDeathEvent, so keep player rewards in onDeath.
+        if(e.getEntity() instanceof Player)return;
+        Player killer=e.getEntity().getKiller();
+        if(killer!=null){ensureProfile(killer);gainXp(killer,getConfig().getInt("settings.xp-per-hostile-kill",8));}
+    }
     @EventHandler public void onDeath(PlayerDeathEvent e){
         Player killer=e.getEntity().getKiller();if(killer!=null&&killer!=e.getEntity()){addCharge(killer,getConfig().getDouble("settings.ultimate-charge-per-kill",25));gainXp(killer,getConfig().getInt("settings.xp-per-player-kill",35));visuals.effect(killer,MasteryVisualEffectManager.EventType.KILL,killer.getLocation());}
     }
@@ -111,12 +116,20 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         if(e.getEntity().getShooter() instanceof Player p){BukkitTask t=visualTasks.remove(e.getEntity().getUniqueId());projectileOwners.remove(e.getEntity().getUniqueId());if(t!=null)t.cancel();visuals.effect(p,MasteryVisualEffectManager.EventType.PROJECTILE_IMPACT,e.getEntity().getLocation());}
     }
     @EventHandler public void onInteract(PlayerInteractEvent e){
+        // PlayerInteractEvent may fire for both hands; only activate once per click.
+        if(e.getHand()!=EquipmentSlot.HAND)return;
         if(!e.getPlayer().isSneaking())return;
         if(e.getAction()!=Action.RIGHT_CLICK_AIR&&e.getAction()!=Action.RIGHT_CLICK_BLOCK)return;
         if(e.getPlayer().hasPermission("masterysmp.use")&&activate(e.getPlayer(),false))e.setCancelled(true);
     }
     @EventHandler public void onMove(PlayerMoveEvent e){
-        Profile p=profile(e.getPlayer());if(p.mastery==Mastery.SURVIVAL&&e.getPlayer().isSprinting()&&e.getTo()!=null&&e.getFrom().distanceSquared(e.getTo())>.05&&ThreadLocalRandom.current().nextInt(4)==0)visuals.effect(e.getPlayer(),MasteryVisualEffectManager.EventType.MOVEMENT,e.getPlayer().getLocation());
+        // A teleport can change worlds; Location#distanceSquared rejects cross-world pairs.
+        Location to=e.getTo();
+        if(to==null||e.getFrom().getWorld()!=to.getWorld())return;
+        Profile p=profile(e.getPlayer());
+        if(p.mastery==Mastery.SURVIVAL&&e.getPlayer().isSprinting()&&e.getFrom().distanceSquared(to)>.05&&ThreadLocalRandom.current().nextInt(4)==0){
+            visuals.effect(e.getPlayer(),MasteryVisualEffectManager.EventType.MOVEMENT,e.getPlayer().getLocation());
+        }
     }
     @EventHandler public void onInventory(InventoryClickEvent e){if(!(e.getWhoClicked() instanceof Player p))return;if(!e.getView().getTitle().equals("§0✦ MASTERY PROFILE"))return;e.setCancelled(true);if(e.getRawSlot()==22){p.closeInventory();activate(p,false);}if(e.getRawSlot()==24){p.closeInventory();activate(p,true);}}
     private boolean activate(Player p,boolean ultimate){
@@ -135,7 +148,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             case SWORD -> {if(!ult){Vector dir=p.getLocation().getDirection().setY(0).normalize();for(int i=1;i<=5;i++){Location point=origin.clone().add(dir.clone().multiply(i));damageNearby(p,point,1.5,damage);}}else{for(Entity ent:p.getNearbyEntities(range,3,range))if(ent instanceof LivingEntity l&&l!=p){l.damage(damage+2,p);l.setVelocity(l.getVelocity().add(new Vector(0,.25,0)));}}}
             case AXE -> {double r=ult?range+2:range;for(Entity ent:p.getNearbyEntities(r,3,r))if(ent instanceof LivingEntity l&&l!=p){l.damage(damage+(ult?3:1),p);Vector knock=l.getLocation().toVector().subtract(origin.toVector()).normalize().multiply(ult?1.15:.65);knock.setY(.28);l.setVelocity(l.getVelocity().add(knock));}}
             case BOW -> {if(!ult){for(int i=-1;i<=1;i++){Arrow a=p.launchProjectile(Arrow.class);Vector v=p.getEyeLocation().getDirection().clone().rotateAroundY(i*.12).normalize().multiply(2.4);a.setVelocity(v);a.setDamage(2.5);a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);}}else{for(int i=0;i<5;i++){Arrow a=p.launchProjectile(Arrow.class);a.setVelocity(p.getEyeLocation().getDirection().clone().rotateAroundY((i-2)*.18).multiply(2.7));a.setDamage(3.5);a.setFireTicks(20);a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);}}}
-            case SHIELD -> {int ticks=(int)(getConfig().getLong("abilities.active.duration",5)*20);if(ult)ticks*=2;p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION,ticks,ult?2:0));shieldUntil.put(p.getUniqueId(),System.currentTimeMillis()+ticks*50L);for(Entity ent:p.getNearbyEntities(ult?range:3,3,ult?range:3))if(ent instanceof Player ally&&ally!=p){ally.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}}
+            case SHIELD -> {int ticks=(int)(getConfig().getLong("abilities.active.duration",5)*20);if(ult)ticks*=2;p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION,ticks,ult?2:0));for(Entity ent:p.getNearbyEntities(ult?range:3,3,ult?range:3))if(ent instanceof Player ally&&ally!=p){ally.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}}
             case SURVIVAL -> {double heal=ult?8:getConfig().getDouble("abilities.survival.heal",4);p.setHealth(Math.min(p.getAttribute(Attribute.MAX_HEALTH).getValue(),p.getHealth()+heal));int ticks=(int)(getConfig().getLong("abilities.active.duration",5)*20)*(ult?2:1);p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,ticks,ult?1:0));p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}
         }
         if(ult)p.sendTitle("§d✦ ULTIMATE","§f"+m.ultimate,5,35,10);
@@ -152,13 +165,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             long remain=Math.max(0,(pr.activeReady-System.currentTimeMillis()+999)/1000);
             // Keep the HUD entirely vanilla-font compatible. A client without the
             // optional pack must never receive a custom-font glyph or missing model.
-            String glyph=switch(pr.mastery){
-                case SWORD -> "[SWORD]";
-                case AXE -> "[AXE]";
-                case BOW -> "[BOW]";
-                case SHIELD -> "[SHIELD]";
-                case SURVIVAL -> "[SURVIVAL]";
-            };
+            String glyph="["+pr.mastery.label.toUpperCase(Locale.ROOT)+"]";
             String bar="§8✦ "+pr.mastery.color+pr.mastery.label+" §7Lv."+pr.level+
                     " §8│ §b"+pr.mastery.active+" "+
                     (remain>0?"§c"+remain+"s":"§aREADY")+
@@ -172,7 +179,6 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         if(pr.mastery!=null){Mastery m=pr.mastery;inv.setItem(13,modelItem(m.icon,m.name().toLowerCase(Locale.ROOT)+"_token",m.color+"§l"+m.label+" MASTERY","§7Your assigned path.","§7Level: §f"+pr.level,"§7XP: §f"+pr.xp+" / "+xpRequired(pr.level),"§7Ultimate: §d"+(int)pr.charge+"%"));inv.setItem(20,modelItem(Material.ENCHANTED_BOOK,m.name().toLowerCase(Locale.ROOT)+"_passive","§bPassive: §f"+m.passive,"§7Always active; mastery-owned."));inv.setItem(22,modelItem(Material.NETHER_STAR,m.name().toLowerCase(Locale.ROOT)+"_active","§dActive: §f"+m.active,"§7Click to activate"));inv.setItem(24,modelItem(Material.NETHER_STAR,m.name().toLowerCase(Locale.ROOT)+"_ultimate","§5Ultimate: §f"+m.ultimate,"§7Use /mastery ultimate when fully charged"));inv.setItem(31,item(Material.EXPERIENCE_BOTTLE,"§aProgression","§7Earn XP through combat and abilities."));}
         p.openInventory(inv);
     }
-    private String glyphFor(Mastery m){return switch(m){case SWORD->"\\uE000";case AXE->"\\uE001";case BOW->"\\uE002";case SHIELD->"\\uE003";case SURVIVAL->"\\uE004";};}
     private ItemStack modelItem(Material mat,String model,String name,String... lore){
         // Vanilla-safe fallback: never attach a namespaced item_model component here.
         // That component renders the purple/black missing-model checkerboard whenever
@@ -181,7 +187,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     }
     private ItemStack item(Material mat,String name,String... lore){ItemStack stack=new ItemStack(mat);ItemMeta meta=stack.getItemMeta();meta.displayName(LegacyComponentSerializer.legacySection().deserialize(name));List<Component> lines=new ArrayList<>();for(String s:lore)lines.add(LegacyComponentSerializer.legacySection().deserialize(s));meta.lore(lines);stack.setItemMeta(meta);return stack;}
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
-        if(!(sender instanceof Player p)){if(args.length>=3&&args[0].equalsIgnoreCase("admin"))return admin(sender,args);sender.sendMessage("Player only.");return true;}
+        if(!(sender instanceof Player p)){if(args.length>=2&&args[0].equalsIgnoreCase("admin"))return admin(sender,args);sender.sendMessage("Player only.");return true;}
         if(!p.hasPermission("masterysmp.use")&&!p.hasPermission("masterysmp.admin")){p.sendMessage("§cNo permission.");return true;}
         if(args.length==0){openMenu(p);return true;}
         switch(args[0].toLowerCase(Locale.ROOT)){
