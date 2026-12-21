@@ -129,7 +129,8 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         return direction.normalize();
     }
     @EventHandler public void onProjectileLaunch(ProjectileLaunchEvent e){
-        if(e.getEntity().getShooter() instanceof Player p){ensureProfile(p);if(profile(p).mastery==Mastery.BOW){UUID id=e.getEntity().getUniqueId();BukkitTask task=Bukkit.getScheduler().runTaskTimer(this,()->{if(!e.getEntity().isValid()){BukkitTask t=visualTasks.remove(id);projectileOwners.remove(id);if(t!=null)t.cancel();return;}visuals.projectileTrail(p,e.getEntity().getLocation());},1,2);visualTasks.put(id,task);projectileOwners.put(id,p.getUniqueId());}}
+        Projectile projectile=e.getEntity();
+        if(projectile.getShooter() instanceof Player p){ensureProfile(p);if(profile(p).mastery==Mastery.BOW){UUID id=projectile.getUniqueId();BukkitTask task=Bukkit.getScheduler().runTaskTimer(this,()->{if(!projectile.isValid()){BukkitTask t=visualTasks.remove(id);projectileOwners.remove(id);if(t!=null)t.cancel();return;}visuals.projectileTrail(p,projectile.getLocation());},1,2);visualTasks.put(id,task);projectileOwners.put(id,p.getUniqueId());}}
     }
     @EventHandler public void onProjectileHit(ProjectileHitEvent e){
         if(e.getEntity().getShooter() instanceof Player p){
@@ -160,8 +161,8 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private boolean activate(Player p,boolean ultimate){
         ensureProfile(p);Profile pr=profile(p);if(pr.mastery==null)return false;
         long now=System.currentTimeMillis();long ready=ultimate?pr.ultimateReady:pr.activeReady;
-        if(now<ready){p.sendMessage("§cReady in "+((ready-now+999)/1000)+"s.");return true;}
-        if(ultimate&&pr.charge<getConfig().getDouble("abilities.ultimate.charge",100)){p.sendMessage("§cYour ultimate needs more charge.");return true;}
+        if(now<ready){p.sendMessage("§cReady in "+((ready-now+999)/1000)+"s.");return false;}
+        if(ultimate&&pr.charge<getConfig().getDouble("abilities.ultimate.charge",100)){p.sendMessage("§cYour ultimate needs more charge.");return false;}
         if(ultimate){pr.charge=0;pr.ultimateReady=now+getConfig().getLong("abilities.ultimate.cooldown",90)*1000L;}else pr.activeReady=now+getConfig().getLong("abilities.active.cooldown",18)*1000L;
         runAbility(p,pr.mastery,ultimate);gainXp(p,getConfig().getInt("settings.xp-per-ability-use",3));return true;
     }
