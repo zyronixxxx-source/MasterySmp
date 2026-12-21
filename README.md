@@ -10,7 +10,7 @@ Use JDK 25 and Gradle 9+: `gradle clean build`. The plugin JAR is in `build/libs
 
 1. Copy `MasterySMP.jar` to the Paper server's `plugins/` directory (rename the built versioned JAR if desired).
 2. Restart. The plugin creates `config.yml` and `players.yml` in `plugins/MasterySMP/`. `config.yml` is the active settings file; unused draft YAML templates are no longer copied into the live plugin folder.
-3. Upload `MasterySMP_ResourcePack.zip` to a HTTPS file host and configure the URL/hash in Paper's server resource-pack settings. Players may decline; gameplay still functions with vanilla UI fallbacks.
+3. Upload `MasterySMP_ResourcePack.zip` to a HTTPS file host and configure the URL/hash in Paper's server resource-pack settings. Players may decline; gameplay still functions with vanilla UI fallbacks. The plugin applies custom mastery item models only after Paper reports `SUCCESSFULLY_LOADED`; clients without the pack keep vanilla GUI icons, preventing missing-model purple/black checkerboards.
 
 ## Commands
 
