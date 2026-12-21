@@ -185,10 +185,10 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private void gainXp(Player p,int amount){if(amount<=0)return;Profile pr=profile(p);if(pr.mastery==null)return;pr.xp=pr.xp>Long.MAX_VALUE-amount?Long.MAX_VALUE:pr.xp+amount;int maxLevel=Math.max(1,Math.min(10000,getConfig().getInt("progression.max-level",50)));while(pr.level<maxLevel){long required=xpRequired(pr.level);if(pr.xp<required)break;pr.xp-=required;pr.level++;p.sendMessage("§d✦ Mastery level increased to §f"+pr.level+"§d!");p.playSound(p.getLocation(),"entity.player.levelup",.6f,1.4f);}}
     private long xpRequired(int level){long base=Math.max(1,Math.min(1_000_000_000L,getConfig().getLong("progression.base-xp",100)));long step=Math.max(0,Math.min(1_000_000_000L,getConfig().getLong("progression.xp-per-level",75)));long extra=(long)Math.max(0,level-1)*step;return base>Long.MAX_VALUE-extra?Long.MAX_VALUE:base+extra;}
     private void updateHud(){
-        if(!getConfig().getBoolean("hud.enabled",true))return;
+        if(!getConfig().getBoolean("hud.enabled",true)){for(Player p:Bukkit.getOnlinePlayers())p.sendActionBar(Component.empty());return;}
         for(Player p:Bukkit.getOnlinePlayers()){
             Profile pr=profile(p);
-            if(pr.mastery==null)continue;
+            if(pr.mastery==null){p.sendActionBar(Component.empty());continue;}
             long remain=Math.max(0,(pr.activeReady-System.currentTimeMillis()+999)/1000);
             // Keep the HUD entirely vanilla-font compatible. A client without the
             // optional pack must never receive a custom-font glyph or missing model.
