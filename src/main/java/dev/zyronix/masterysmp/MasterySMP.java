@@ -60,7 +60,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         loadProfiles(); Bukkit.getPluginManager().registerEvents(this,this);
         Objects.requireNonNull(getCommand("mastery")).setExecutor(this); Objects.requireNonNull(getCommand("mastery")).setTabCompleter(this);
         scheduleTasks();
-        for(Player p:Bukkit.getOnlinePlayers()) ensureProfile(p);
+        for(Player p:Bukkit.getOnlinePlayers()){ensureProfile(p);startPackStatusCheck(p);}
         getLogger().info("Mastery SMP enabled: five mastery paths loaded.");
     }
     private void scheduleTasks(){
