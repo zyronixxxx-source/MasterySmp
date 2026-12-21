@@ -139,7 +139,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
                 visuals.effect(attacker,MasteryVisualEffectManager.EventType.ATTACK,e.getEntity().getLocation());
                 addCharge(attacker,getConfig().getDouble("settings.ultimate-charge-per-hit",8));
                 long now=System.currentTimeMillis();
-                if(a.mastery==Mastery.SWORD){a.combo=now-a.lastHit<1800?a.combo+1:1;a.lastHit=now;if(a.combo>=3){e.setDamage(e.getDamage()+0.8);attacker.getWorld().spawnParticle(Particle.CRIT,e.getEntity().getLocation().add(0,1,0),8,.25,.3,.25,.1);}}
+                if(a.mastery==Mastery.SWORD){a.combo=now-a.lastHit<1800?a.combo+1:1;a.lastHit=now;if(a.combo>=3){e.setDamage(e.getDamage()+0.8);visuals.combo(attacker,e.getEntity().getLocation().add(0,1,0));}}
                 if(a.mastery==Mastery.AXE&&e.getDamager() instanceof Player){e.setDamage(e.getDamage()+0.35);}
                 if(a.mastery==Mastery.BOW&&e.getDamager() instanceof Projectile){e.setDamage(e.getDamage()+0.75);}
                 if(defender!=null){gainXp(attacker,1);if(a.mastery==Mastery.BOW)attacker.playSound(attacker.getLocation(),"entity.arrow.hit_player",.35f,1.5f);}
@@ -312,6 +312,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         private int ultCount(EventType type){return type==EventType.ULTIMATE?24:10;}
         void activation(Player p){if(enabled()){effect(p,EventType.ACTIVE,p.getLocation());}}
         void projectileTrail(Player p,Location at){if(!enabled())return;at.getWorld().spawnParticle(Particle.END_ROD,at,count(1),0,0,0,0);at.getWorld().spawnParticle(Particle.DUST,at,count(1),0,0,0,0,new Particle.DustOptions(Color.fromRGB(177,105,255),1f));}
+        void combo(Player owner,Location at){if(enabled())owner.getWorld().spawnParticle(Particle.CRIT,at,count(8),.25,.3,.25,.1);}
         private void ring(Player owner,Location center,Color color,double radius){int points=Math.max(12,count(28));for(int i=0;i<points;i++){double a=2*Math.PI*i/points;Location p=center.clone().add(Math.cos(a)*radius,0,Math.sin(a)*radius);owner.getWorld().spawnParticle(Particle.DUST,p,1,0,0,0,0,new Particle.DustOptions(color,1.15f));}}
         private void arc(Player owner,Location center,Color color){Vector forward=horizontalDirection(owner);Vector side=new Vector(-forward.getZ(),0,forward.getX());int segments=Math.max(6,count(12));for(int i=0;i<=segments;i++){double a=Math.PI*i/segments;Vector v=forward.clone().multiply(Math.cos(a)).add(side.clone().multiply(Math.sin(a)));Location point=center.clone().add(v.multiply(1.15));owner.getWorld().spawnParticle(Particle.END_ROD,point,1,0,0,0,0);owner.getWorld().spawnParticle(Particle.DUST,point,1,0,0,0,0,new Particle.DustOptions(color,1.1f));}}
     }
