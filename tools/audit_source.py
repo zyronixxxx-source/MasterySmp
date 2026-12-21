@@ -10,6 +10,7 @@ checks = {
     "player deaths excluded from hostile XP": "if(e.getEntity() instanceof Player)return;" in source,
     "cross-world movement guarded": "e.getFrom().getWorld()!=to.getWorld()" in source,
     "main-hand-only ability activation": "e.getHand()!=EquipmentSlot.HAND" in source,
+    "inventory drag event import exists": "import org.bukkit.event.inventory.InventoryDragEvent;" in source,
     "profile GUI drag protection": "onInventoryDrag(InventoryDragEvent e)" in source and "e.setCancelled(true)" in source[source.indexOf("onInventoryDrag(InventoryDragEvent e)"):source.indexOf("private boolean activate")],
     "console admin subcommands accepted": 'args.length>=2&&args[0].equalsIgnoreCase("admin")' in source,
     "projectile impact restricted to Bow mastery": "if(profile(p).mastery==Mastery.BOW)visuals.effect" in source,
