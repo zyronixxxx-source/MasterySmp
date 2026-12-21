@@ -18,6 +18,7 @@ checks = {
     "Survival movement particles are throttled": "movementVisualReady.getOrDefault(player.getUniqueId(),0L)" in source and "now+250L" in source,
     "Sword active ability renders its slash arc": "type==EventType.PROJECTILE_IMPACT||type==EventType.ACTIVE" in source and "arc(owner,center,c)" in source,
     "Shield active ability renders its barrier pulse": "else if(type==EventType.ACTIVE){w.spawnParticle(Particle.TOTEM_OF_UNDYING,center,count(14)" in source and "ring(owner,center,c,2.0)" in source,
+    "Shield ally buffs do not empower nearby enemies": "Team team=Bukkit.getScoreboardManager().getMainScoreboard().getEntryTeam(p.getName())" in source and "team.hasEntry(ally.getName())" in source,
     "Sword combo particles respect global toggle and density": "visuals.combo(attacker,e.getEntity().getLocation().add(0,1,0))" in source and "void combo(Player owner,Location at){if(enabled())" in source and "count(8)" in source,
     "sound toggle works independently from particles": "Mastery m=pr.mastery;if(m==null)return;" in source and "if(enabled())switch(m)" in source and "sounds.enabled" in source and "void activation(Player p){effect(p,EventType.ACTIVE,p.getLocation());}" in source,
     "all particle emissions are centralized behind toggle": "visuals.combo(attacker" in source and "attacker.getWorld().spawnParticle" not in source,
