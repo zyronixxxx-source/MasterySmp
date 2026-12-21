@@ -2,6 +2,7 @@ package dev.zyronix.masterysmp;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.title.Title;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.command.*;
@@ -23,6 +24,7 @@ import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
 import java.io.File;
+import java.time.Duration;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -174,7 +176,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             case SHIELD -> {int ticks=(int)Math.min(Integer.MAX_VALUE,Math.max(1,getConfig().getLong(ult?"abilities.ultimate.duration":"abilities.active.duration",5))*20L);p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION,ticks,ult?2:0));for(Entity ent:p.getNearbyEntities(ult?range:3,3,ult?range:3))if(ent instanceof Player ally&&ally!=p){ally.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}}
             case SURVIVAL -> {double heal=ult?8:getConfig().getDouble("abilities.survival.heal",4);p.setHealth(Math.min(p.getAttribute(Attribute.MAX_HEALTH).getValue(),p.getHealth()+heal));int ticks=(int)Math.min(Integer.MAX_VALUE,Math.max(1,getConfig().getLong(ult?"abilities.ultimate.duration":"abilities.active.duration",5))*20L);p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,ticks,ult?1:0));p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}
         }
-        if(ult)p.sendTitle("§d✦ ULTIMATE","§f"+m.ultimate,5,35,10);
+        if(ult)p.showTitle(Title.title(LegacyComponentSerializer.legacySection().deserialize("§d✦ ULTIMATE"),LegacyComponentSerializer.legacySection().deserialize("§f"+m.ultimate),Title.Times.times(Duration.ofMillis(250),Duration.ofMillis(1750),Duration.ofMillis(500))));
     }
     private void damageNearby(Player owner,Location center,double radius,double damage){for(Entity ent:owner.getWorld().getNearbyEntities(center,radius,radius,radius))if(ent instanceof LivingEntity l&&l!=owner)l.damage(damage,owner);}
     private void addCharge(Player p,double amount){Profile pr=profile(p);pr.charge=Math.min(100,pr.charge+amount);}
