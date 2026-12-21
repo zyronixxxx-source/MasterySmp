@@ -27,7 +27,7 @@ Sword: combo passive, forward rift slash active, radial Eclipse ultimate.
 Axe: heavy-hit passive, Quake knockback pulse, Cataclysm shockwave.
 Bow: ranged passive, target-seeking-free Phantom Volley (three aimed-direction projectiles), Starfall burst.
 Shield: damage reduction while actively blocking, Aegis Pulse and Bastion resistance.
-Survival: out-of-combat regeneration, Second Wind heal/speed, Wildheart recovery.
+Survival: low-health damage mitigation, Second Wind heal/speed, Wildheart recovery.
 
 Ultimate charge comes from combat and kills. XP and assignments persist in a YAML player store. Combat visuals are selected centrally by the event owner's assigned mastery; attacker and defender effects are dispatched independently.
 
