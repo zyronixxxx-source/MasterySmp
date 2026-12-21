@@ -11,7 +11,7 @@ checks = {
     "cross-world movement guarded": "e.getFrom().getWorld()!=to.getWorld()" in source,
     "main-hand-only ability activation": "e.getHand()!=EquipmentSlot.HAND" in source,
     "inventory drag event import exists": "import org.bukkit.event.inventory.InventoryDragEvent;" in source,
-    "profile GUI drag protection": "onInventoryDrag(InventoryDragEvent e)" in source and "e.setCancelled(true)" in source[source.index("onInventoryDrag(InventoryDragEvent e)"):source.indexOf("private boolean activate")],
+    "profile GUI drag protection": "onInventoryDrag(InventoryDragEvent e)" in source and "e.setCancelled(true)" in source[source.index("onInventoryDrag(InventoryDragEvent e)"):source.index("private boolean activate")],
     "console admin subcommands accepted": 'args.length>=2&&args[0].equalsIgnoreCase("admin")' in source,
     "projectile impact restricted to Bow mastery": "if(profile(p).mastery==Mastery.BOW)visuals.effect" in source,
     "safe horizontal direction fallback": "direction.lengthSquared()<1.0E-8" in source and "horizontalDirection(p)" in source,
