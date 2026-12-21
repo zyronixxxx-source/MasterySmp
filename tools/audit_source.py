@@ -7,7 +7,7 @@ builder = Path("tools/build_resource_pack.py").read_text(encoding="utf-8")
 
 checks = {
     "hostile mob XP handler": "onMobDeath(EntityDeathEvent e)" in source and "settings.xp-per-hostile-kill" in source,
-    "player deaths excluded from hostile XP": "if(e.getEntity() instanceof Player)return;" in source,
+    "passive mobs and players excluded from hostile XP": "if(!(e.getEntity() instanceof Monster))return;" in source,
     "cross-world movement guarded": "e.getFrom().getWorld()!=to.getWorld()" in source,
     "Survival movement particles are throttled": "movementVisualReady.getOrDefault(player.getUniqueId(),0L)" in source and "now+250L" in source,
     "movement particle throttle is cleaned up on quit": "movementVisualReady.remove(e.getPlayer().getUniqueId())" in source,
