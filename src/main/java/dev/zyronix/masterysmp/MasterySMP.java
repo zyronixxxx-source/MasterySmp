@@ -1,6 +1,7 @@
 package dev.zyronix.masterysmp;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
 import org.bukkit.*;
@@ -218,12 +219,18 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             long remain=Math.max(0,(pr.activeReady-System.currentTimeMillis()+999)/1000);
             // Keep the HUD entirely vanilla-font compatible. A client without the
             // optional pack must never receive a custom-font glyph or missing model.
-            String glyph="["+pr.mastery.label.toUpperCase(Locale.ROOT)+"]";
             String cooldown=getConfig().getBoolean("hud.show-cooldown",true)?(remain>0?" §c"+remain+"s":" §aREADY"):"";
             String bar="§8✦ "+pr.mastery.color+pr.mastery.label+" §7Lv."+pr.level+
                     " §8│ §b"+pr.mastery.active+cooldown+
                     " §8│ §dULT "+(int)pr.charge+"%"+(pr.charge>=100?" §d✦":"");
-            p.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(glyph+" "+bar));hudPlayers.add(p.getUniqueId());
+            Component hud;
+            if(packLoaded.contains(p.getUniqueId())){
+                int glyphCode=switch(pr.mastery){case SWORD->0xE000;case AXE->0xE001;case BOW->0xE002;case SHIELD->0xE003;case SURVIVAL->0xE004;};
+                hud=Component.text(String.valueOf((char)glyphCode)).font(Key.key("mastery","mastery"))
+                        .append(Component.text(" "))
+                        .append(LegacyComponentSerializer.legacySection().deserialize(bar));
+            }else hud=LegacyComponentSerializer.legacySection().deserialize("["+pr.mastery.label.toUpperCase(Locale.ROOT)+"] "+bar);
+            p.sendActionBar(hud);hudPlayers.add(p.getUniqueId());
         }
     }
     private void openMenu(Player p){
