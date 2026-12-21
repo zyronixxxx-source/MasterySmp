@@ -143,7 +143,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
                 if(a.mastery==Mastery.SWORD){a.combo=now-a.lastHit<1800?a.combo+1:1;a.lastHit=now;if(a.combo>=3){e.setDamage(e.getDamage()+0.8);visuals.combo(attacker,e.getEntity().getLocation().add(0,1,0));}}
                 if(a.mastery==Mastery.AXE&&e.getDamager() instanceof Player){e.setDamage(e.getDamage()+0.35);}
                 if(a.mastery==Mastery.BOW&&e.getDamager() instanceof Projectile){e.setDamage(e.getDamage()+0.75);}
-                if(defender!=null){gainXp(attacker,1);if(a.mastery==Mastery.BOW)attacker.playSound(attacker.getLocation(),"entity.arrow.hit_player",.35f,1.5f);}
+                if(defender!=null){gainXp(attacker,1);if(a.mastery==Mastery.BOW&&getConfig().getBoolean("sounds.enabled",true))attacker.playSound(attacker.getLocation(),"entity.arrow.hit_player",.35f,1.5f);}
             }
         }
         if(defender!=null){
@@ -216,7 +216,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     }
     private void damageNearby(Player owner,Location center,double radius,double damage){for(Entity ent:owner.getWorld().getNearbyEntities(center,radius,radius,radius))if(ent instanceof LivingEntity l&&l!=owner)l.damage(damage,owner);}
     private void addCharge(Player p,double amount){Profile pr=profile(p);double safeAmount=finiteClamp(amount,0,100,0);pr.charge=finiteClamp(pr.charge+safeAmount,0,100,0);}
-    private void gainXp(Player p,int amount){if(amount<=0)return;Profile pr=profile(p);if(pr.mastery==null)return;pr.xp=pr.xp>Long.MAX_VALUE-amount?Long.MAX_VALUE:pr.xp+amount;int maxLevel=Math.max(1,Math.min(10000,getConfig().getInt("progression.max-level",50)));while(pr.level<maxLevel){long required=xpRequired(pr.level);if(pr.xp<required)break;pr.xp-=required;pr.level++;p.sendMessage("§d✦ Mastery level increased to §f"+pr.level+"§d!");p.playSound(p.getLocation(),"entity.player.levelup",.6f,1.4f);}}
+    private void gainXp(Player p,int amount){if(amount<=0)return;Profile pr=profile(p);if(pr.mastery==null)return;pr.xp=pr.xp>Long.MAX_VALUE-amount?Long.MAX_VALUE:pr.xp+amount;int maxLevel=Math.max(1,Math.min(10000,getConfig().getInt("progression.max-level",50)));while(pr.level<maxLevel){long required=xpRequired(pr.level);if(pr.xp<required)break;pr.xp-=required;pr.level++;p.sendMessage("§d✦ Mastery level increased to §f"+pr.level+"§d!");if(getConfig().getBoolean("sounds.enabled",true))p.playSound(p.getLocation(),"entity.player.levelup",.6f,1.4f);}}
     private long xpRequired(int level){long base=Math.max(1,Math.min(1_000_000_000L,getConfig().getLong("progression.base-xp",100)));long step=Math.max(0,Math.min(1_000_000_000L,getConfig().getLong("progression.xp-per-level",75)));long extra=(long)Math.max(0,level-1)*step;return base>Long.MAX_VALUE-extra?Long.MAX_VALUE:base+extra;}
     private void updateHud(){
         if(!getConfig().getBoolean("hud.enabled",true)){for(UUID id:new HashSet<>(hudPlayers)){Player player=Bukkit.getPlayer(id);if(player!=null)player.sendActionBar(Component.empty());}hudPlayers.clear();return;}
