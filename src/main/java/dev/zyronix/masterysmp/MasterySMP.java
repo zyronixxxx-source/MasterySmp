@@ -172,7 +172,6 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         }
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void onInteract(PlayerInteractEvent e){
-        if(e.isCancelled())return;
         // PlayerInteractEvent may fire for both hands; only activate once per click.
         if(e.getHand()!=EquipmentSlot.HAND)return;
         if(!e.getPlayer().isSneaking())return;
