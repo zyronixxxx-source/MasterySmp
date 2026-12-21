@@ -43,6 +43,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private final Map<UUID,Profile> profiles=new HashMap<>();
     private final Map<UUID,Long> shieldUntil=new HashMap<>();
     private final Map<UUID,BukkitTask> visualTasks=new HashMap<>();
+    private final Map<UUID,UUID> projectileOwners=new HashMap<>();
     private File dataFile; private YamlConfiguration data; private MasteryVisualEffectManager visuals;
     private NamespacedKey masteryKey;
 
@@ -74,7 +75,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         Profile pr=profile(p);if(pr.mastery==null&&getConfig().getBoolean("settings.assign-on-first-join",true)){Mastery[] all=Mastery.values();pr.mastery=all[ThreadLocalRandom.current().nextInt(all.length)];p.getPersistentDataContainer().set(masteryKey,PersistentDataType.STRING,pr.mastery.name());p.sendMessage("§8§lMASTERY §7» "+pr.mastery.color+"Your path has awakened: §l"+pr.mastery.label+"§r"+pr.mastery.color+"!");visuals.activation(p);}
     }
     @EventHandler public void onJoin(PlayerJoinEvent e){ensureProfile(e.getPlayer());}
-    @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();saveProfiles();}
+    @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();for(UUID projectile:new ArrayList<>(projectileOwners.keySet()))if(e.getPlayer().getUniqueId().equals(projectileOwners.get(projectile))){BukkitTask task=visualTasks.remove(projectile);if(task!=null)task.cancel();projectileOwners.remove(projectile);}saveProfiles();}
     @EventHandler public void onDeath(PlayerDeathEvent e){
         Player killer=e.getEntity().getKiller();if(killer!=null&&killer!=e.getEntity()){addCharge(killer,getConfig().getDouble("settings.ultimate-charge-per-kill",25));gainXp(killer,getConfig().getInt("settings.xp-per-player-kill",35));visuals.effect(killer,MasteryVisualEffectManager.EventType.KILL,killer.getLocation());}
     }
@@ -104,15 +105,15 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     }
     private Player resolvePlayer(Entity entity){if(entity instanceof Player p)return p;if(entity instanceof Projectile projectile&&projectile.getShooter() instanceof Player p)return p;return null;}
     @EventHandler public void onProjectileLaunch(ProjectileLaunchEvent e){
-        if(e.getEntity().getShooter() instanceof Player p){ensureProfile(p);if(profile(p).mastery==Mastery.BOW){UUID id=e.getEntity().getUniqueId();BukkitTask task=Bukkit.getScheduler().runTaskTimer(this,()->{if(!e.getEntity().isValid()){BukkitTask t=visualTasks.remove(id);if(t!=null)t.cancel();return;}visuals.projectileTrail(p,e.getEntity().getLocation());},1,2);visualTasks.put(id,task);}}
+        if(e.getEntity().getShooter() instanceof Player p){ensureProfile(p);if(profile(p).mastery==Mastery.BOW){UUID id=e.getEntity().getUniqueId();BukkitTask task=Bukkit.getScheduler().runTaskTimer(this,()->{if(!e.getEntity().isValid()){BukkitTask t=visualTasks.remove(id);projectileOwners.remove(id);if(t!=null)t.cancel();return;}visuals.projectileTrail(p,e.getEntity().getLocation());},1,2);visualTasks.put(id,task);projectileOwners.put(id,p.getUniqueId());}}
     }
     @EventHandler public void onProjectileHit(ProjectileHitEvent e){
-        if(e.getEntity().getShooter() instanceof Player p){BukkitTask t=visualTasks.remove(e.getEntity().getUniqueId());if(t!=null)t.cancel();visuals.effect(p,MasteryVisualEffectManager.EventType.PROJECTILE_IMPACT,e.getEntity().getLocation());}
+        if(e.getEntity().getShooter() instanceof Player p){BukkitTask t=visualTasks.remove(e.getEntity().getUniqueId());projectileOwners.remove(e.getEntity().getUniqueId());if(t!=null)t.cancel();visuals.effect(p,MasteryVisualEffectManager.EventType.PROJECTILE_IMPACT,e.getEntity().getLocation());}
     }
     @EventHandler public void onInteract(PlayerInteractEvent e){
         if(!e.getPlayer().isSneaking())return;
         if(e.getAction()!=Action.RIGHT_CLICK_AIR&&e.getAction()!=Action.RIGHT_CLICK_BLOCK)return;
-        if(activate(e.getPlayer(),false))e.setCancelled(true);
+        if(e.getPlayer().hasPermission("masterysmp.use")&&activate(e.getPlayer(),false))e.setCancelled(true);
     }
     @EventHandler public void onMove(PlayerMoveEvent e){
         Profile p=profile(e.getPlayer());if(p.mastery==Mastery.SURVIVAL&&e.getPlayer().isSprinting()&&e.getTo()!=null&&e.getFrom().distanceSquared(e.getTo())>.05&&ThreadLocalRandom.current().nextInt(4)==0)visuals.effect(e.getPlayer(),MasteryVisualEffectManager.EventType.MOVEMENT,e.getPlayer().getLocation());
@@ -147,12 +148,14 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private void openMenu(Player p){
         ensureProfile(p);Profile pr=profile(p);Inventory inv=Bukkit.createInventory(null,45,"§0✦ MASTERY PROFILE");
         ItemStack filler=item(Material.BLACK_STAINED_GLASS_PANE," ");for(int i=0;i<45;i++)inv.setItem(i,filler);
-        if(pr.mastery!=null){Mastery m=pr.mastery;inv.setItem(13,item(m.icon,m.color+"§l"+m.label+" MASTERY","§7Your assigned path.","§7Level: §f"+pr.level,"§7XP: §f"+pr.xp+" / "+xpRequired(pr.level),"§7Ultimate: §d"+(int)pr.charge+"%"));inv.setItem(20,item(Material.ENCHANTED_BOOK,"§bPassive: §f"+m.passive,"§7Always active; mastery-owned."));inv.setItem(22,item(Material.NETHER_STAR,"§dActive: §f"+m.active,"§7Click to activate"));inv.setItem(24,item(Material.NETHER_STAR,"§5Ultimate: §f"+m.ultimate,"§7Sneak + right-click to activate ultimate"));inv.setItem(31,item(Material.EXPERIENCE_BOTTLE,"§aProgression","§7Earn XP through combat and abilities."));}
+        if(pr.mastery!=null){Mastery m=pr.mastery;inv.setItem(13,item(m.icon,glyphFor(m)+" "+m.color+"§l"+m.label+" MASTERY","§7Your assigned path.","§7Level: §f"+pr.level,"§7XP: §f"+pr.xp+" / "+xpRequired(pr.level),"§7Ultimate: §d"+(int)pr.charge+"%"));inv.setItem(20,item(Material.ENCHANTED_BOOK,"§bPassive: §f"+m.passive,"§7Always active; mastery-owned."));inv.setItem(22,item(Material.NETHER_STAR,"§dActive: §f"+m.active,"§7Click to activate"));inv.setItem(24,item(Material.NETHER_STAR,"§5Ultimate: §f"+m.ultimate,"§7Use /mastery ultimate when fully charged"));inv.setItem(31,item(Material.EXPERIENCE_BOTTLE,"§aProgression","§7Earn XP through combat and abilities."));}
         p.openInventory(inv);
     }
+    private String glyphFor(Mastery m){return switch(m){case SWORD->"\\uE000";case AXE->"\\uE001";case BOW->"\\uE002";case SHIELD->"\\uE003";case SURVIVAL->"\\uE004";};}
     private ItemStack item(Material mat,String name,String... lore){ItemStack stack=new ItemStack(mat);ItemMeta meta=stack.getItemMeta();meta.displayName(LegacyComponentSerializer.legacySection().deserialize(name));List<Component> lines=new ArrayList<>();for(String s:lore)lines.add(LegacyComponentSerializer.legacySection().deserialize(s));meta.lore(lines);stack.setItemMeta(meta);return stack;}
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         if(!(sender instanceof Player p)){if(args.length>=3&&args[0].equalsIgnoreCase("admin"))return admin(sender,args);sender.sendMessage("Player only.");return true;}
+        if(!p.hasPermission("masterysmp.use")&&!p.hasPermission("masterysmp.admin")){p.sendMessage("§cNo permission.");return true;}
         if(args.length==0){openMenu(p);return true;}
         switch(args[0].toLowerCase(Locale.ROOT)){
             case "info" -> {ensureProfile(p);Profile pr=profile(p);p.sendMessage(pr.mastery==null?"§cNo mastery assigned.":"§8§lMASTERY §7» "+pr.mastery.color+pr.mastery.label+" §7| Level "+pr.level+" | "+pr.mastery.passive+" / "+pr.mastery.active+" / "+pr.mastery.ultimate);}
