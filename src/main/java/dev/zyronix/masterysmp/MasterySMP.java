@@ -130,7 +130,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     @EventHandler public void onDeath(PlayerDeathEvent e){
         Player killer=e.getEntity().getKiller();if(killer!=null&&killer!=e.getEntity()){addCharge(killer,getConfig().getDouble("settings.ultimate-charge-per-kill",25));gainXp(killer,getConfig().getInt("settings.xp-per-player-kill",35));visuals.effect(killer,MasteryVisualEffectManager.EventType.KILL,killer.getLocation());}
     }
-    @EventHandler public void onDamage(EntityDamageByEntityEvent e){
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void onDamage(EntityDamageByEntityEvent e){
         if(e.isCancelled())return;
         Player attacker=resolvePlayer(e.getDamager()); Player defender=e.getEntity() instanceof Player p?p:null;
         if(attacker!=null&&attacker!=defender){
@@ -160,7 +160,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         if(direction.lengthSquared()<1.0E-8){double yaw=Math.toRadians(player.getLocation().getYaw());direction=new Vector(-Math.sin(yaw),0,Math.cos(yaw));}
         return direction.normalize();
     }
-    @EventHandler public void onProjectileLaunch(ProjectileLaunchEvent e){
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void onProjectileLaunch(ProjectileLaunchEvent e){
         Projectile projectile=e.getEntity();
         if(projectile.getShooter() instanceof Player p){ensureProfile(p);if(profile(p).mastery==Mastery.BOW){UUID id=projectile.getUniqueId();BukkitTask task=Bukkit.getScheduler().runTaskTimer(this,()->{if(!projectile.isValid()){BukkitTask t=visualTasks.remove(id);projectileOwners.remove(id);if(t!=null)t.cancel();return;}visuals.projectileTrail(p,projectile.getLocation());},1,2);visualTasks.put(id,task);projectileOwners.put(id,p.getUniqueId());}}
     }
@@ -170,7 +170,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             if(profile(p).mastery==Mastery.BOW)visuals.effect(p,MasteryVisualEffectManager.EventType.PROJECTILE_IMPACT,e.getEntity().getLocation());
         }
     }
-    @EventHandler public void onInteract(PlayerInteractEvent e){
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void onInteract(PlayerInteractEvent e){
         if(e.isCancelled())return;
         // PlayerInteractEvent may fire for both hands; only activate once per click.
         if(e.getHand()!=EquipmentSlot.HAND)return;
@@ -188,7 +188,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             visuals.effect(player,MasteryVisualEffectManager.EventType.MOVEMENT,player.getLocation());
         }
     }
-    @EventHandler public void onInventory(InventoryClickEvent e){if(e.isCancelled())return;if(!(e.getWhoClicked() instanceof Player p))return;if(!(e.getView().getTopInventory().getHolder() instanceof MasteryMenuHolder))return;e.setCancelled(true);if(e.getRawSlot()==22){p.closeInventory();activate(p,false);}if(e.getRawSlot()==24){p.closeInventory();activate(p,true);}}
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void onInventory(InventoryClickEvent e){if(e.isCancelled())return;if(!(e.getWhoClicked() instanceof Player p))return;if(!(e.getView().getTopInventory().getHolder() instanceof MasteryMenuHolder))return;e.setCancelled(true);if(e.getRawSlot()==22){p.closeInventory();activate(p,false);}if(e.getRawSlot()==24){p.closeInventory();activate(p,true);}}
     @EventHandler public void onInventoryDrag(InventoryDragEvent e){
         if(e.getView().getTopInventory().getHolder() instanceof MasteryMenuHolder)e.setCancelled(true);
     }
