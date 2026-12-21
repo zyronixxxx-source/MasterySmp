@@ -44,6 +44,11 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     static final class Profile {
         Mastery mastery; int level=1; long xp=0; double charge=0; long activeReady=0, ultimateReady=0; int combo=0; long lastHit=0;
     }
+    private static final class MasteryMenuHolder implements InventoryHolder {
+        private Inventory inventory;
+        void setInventory(Inventory inventory){this.inventory=inventory;}
+        @Override public Inventory getInventory(){return inventory;}
+    }
     private final Map<UUID,Profile> profiles=new HashMap<>();
     private final Map<UUID,BukkitTask> visualTasks=new HashMap<>();
     private final Map<UUID,UUID> projectileOwners=new HashMap<>();
@@ -114,7 +119,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         if(status==PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED){packLoaded.add(id);BukkitTask task=packCheckTasks.remove(id);if(task!=null)task.cancel();refreshProfileMenu(e.getPlayer());}
         else if(status==PlayerResourcePackStatusEvent.Status.DECLINED||status==PlayerResourcePackStatusEvent.Status.DISCARDED||status==PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD||status==PlayerResourcePackStatusEvent.Status.FAILED_RELOAD||status==PlayerResourcePackStatusEvent.Status.INVALID_URL){packLoaded.remove(id);BukkitTask task=packCheckTasks.remove(id);if(task!=null)task.cancel();refreshProfileMenu(e.getPlayer());}
     }
-    private void refreshProfileMenu(Player player){if(player.getOpenInventory().title().equals(LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE")))openMenu(player);}
+    private void refreshProfileMenu(Player player){if(player.getOpenInventory().getTopInventory().getHolder() instanceof MasteryMenuHolder)openMenu(player);}
     @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();movementVisualReady.remove(e.getPlayer().getUniqueId());hudPlayers.remove(e.getPlayer().getUniqueId());packLoaded.remove(e.getPlayer().getUniqueId());BukkitTask packCheck=packCheckTasks.remove(e.getPlayer().getUniqueId());if(packCheck!=null)packCheck.cancel();for(UUID projectile:new ArrayList<>(projectileOwners.keySet()))if(e.getPlayer().getUniqueId().equals(projectileOwners.get(projectile))){BukkitTask task=visualTasks.remove(projectile);if(task!=null)task.cancel();projectileOwners.remove(projectile);}saveProfiles();}
     @EventHandler public void onMobDeath(EntityDeathEvent e){
         // PlayerDeathEvent extends EntityDeathEvent; passive mobs must not grant hostile-kill XP.
@@ -182,9 +187,9 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             visuals.effect(player,MasteryVisualEffectManager.EventType.MOVEMENT,player.getLocation());
         }
     }
-    @EventHandler public void onInventory(InventoryClickEvent e){if(!(e.getWhoClicked() instanceof Player p))return;if(!e.getView().title().equals(LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE")))return;e.setCancelled(true);if(e.getRawSlot()==22){p.closeInventory();activate(p,false);}if(e.getRawSlot()==24){p.closeInventory();activate(p,true);}}
+    @EventHandler public void onInventory(InventoryClickEvent e){if(!(e.getWhoClicked() instanceof Player p))return;if(!(e.getView().getTopInventory().getHolder() instanceof MasteryMenuHolder))return;e.setCancelled(true);if(e.getRawSlot()==22){p.closeInventory();activate(p,false);}if(e.getRawSlot()==24){p.closeInventory();activate(p,true);}}
     @EventHandler public void onInventoryDrag(InventoryDragEvent e){
-        if(e.getView().title().equals(LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE")))e.setCancelled(true);
+        if(e.getView().getTopInventory().getHolder() instanceof MasteryMenuHolder)e.setCancelled(true);
     }
     private boolean activate(Player p,boolean ultimate){
         if(!p.hasPermission("masterysmp.use")&&!p.hasPermission("masterysmp.admin")){p.sendMessage("§cNo permission.");return false;}
@@ -235,7 +240,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         }
     }
     private void openMenu(Player p){
-        ensureProfile(p);Profile pr=profile(p);Inventory inv=Bukkit.createInventory(null,45,LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE"));
+        ensureProfile(p);Profile pr=profile(p);MasteryMenuHolder holder=new MasteryMenuHolder();Inventory inv=Bukkit.createInventory(holder,45,LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE"));holder.setInventory(inv);
         ItemStack filler=item(Material.BLACK_STAINED_GLASS_PANE," ");for(int i=0;i<45;i++)inv.setItem(i,filler);
         if(pr.mastery!=null){Mastery m=pr.mastery;inv.setItem(13,modelItem(p,m.icon,m.name().toLowerCase(Locale.ROOT)+"_token",m.color+"§l"+m.label+" MASTERY","§7Your assigned path.","§7Level: §f"+pr.level,"§7XP: §f"+pr.xp+" / "+xpRequired(pr.level),"§7Ultimate: §d"+(int)pr.charge+"%"));inv.setItem(20,modelItem(p,Material.ENCHANTED_BOOK,m.name().toLowerCase(Locale.ROOT)+"_passive","§bPassive: §f"+m.passive,"§7Always active; mastery-owned."));inv.setItem(22,modelItem(p,Material.NETHER_STAR,m.name().toLowerCase(Locale.ROOT)+"_active","§dActive: §f"+m.active,"§7Click to activate"));inv.setItem(24,modelItem(p,Material.NETHER_STAR,m.name().toLowerCase(Locale.ROOT)+"_ultimate","§5Ultimate: §f"+m.ultimate,"§7Use /mastery ultimate when fully charged"));inv.setItem(31,item(Material.EXPERIENCE_BOTTLE,"§aProgression","§7Earn XP through combat and abilities."));}
         p.openInventory(inv);
