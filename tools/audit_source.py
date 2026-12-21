@@ -16,7 +16,7 @@ checks = {
     "uncharged ultimate does not cancel normal right-click interactions": 'double requiredCharge=finiteClamp(getConfig().getDouble("abilities.ultimate.charge",100),1,100,100);if(ultimate&&pr.charge<requiredCharge){p.sendMessage("§cYour ultimate needs more charge.");return false;}' in source,
     "projectile task captures entity rather than event object": "Projectile projectile=e.getEntity();" in source and "projectile.isValid()" in source and "projectile.getLocation()" in source,
     "sword slash deduplicates targets across overlapping hit zones": "Set<UUID> hit=new HashSet<>();" in source and "hit.add(l.getUniqueId())" in source,
-    "shield damage reduction is clamped to valid range": "Math.max(0.0,Math.min(1.0,getConfig().getDouble(\"abilities.shield.reduction\",.35)))" in source,
+    "shield damage reduction rejects non-finite values": "finiteClamp(getConfig().getDouble(\"abilities.shield.reduction\",.35),0,1,.35)" in source,
     "combat range and damage are bounded": "finiteClamp(getConfig().getDouble(\"abilities.combat.range\",7),0,64,7)" in source and "finiteClamp(getConfig().getDouble(\"abilities.combat.damage\",3),0,100,3)" in source,
     "ultimate charge cannot go below zero or above 100": "pr.charge=finiteClamp(pr.charge+safeAmount,0,100,0)" in source,
     "non-finite numeric config values use safe fallbacks": "Double.isFinite(value)" in source,
