@@ -1,7 +1,7 @@
 package dev.zyronix.masterysmp;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.command.*;
@@ -115,7 +115,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         if(activate(e.getPlayer(),false))e.setCancelled(true);
     }
     @EventHandler public void onMove(PlayerMoveEvent e){
-        Profile p=profile(e.getPlayer());if(p.mastery==Mastery.SURVIVAL&&e.getPlayer().isSprinting()&&e.getFrom().distanceSquared(e.getTo())>.05&&ThreadLocalRandom.current().nextInt(4)==0)visuals.effect(e.getPlayer(),MasteryVisualEffectManager.EventType.MOVEMENT,e.getPlayer().getLocation());
+        Profile p=profile(e.getPlayer());if(p.mastery==Mastery.SURVIVAL&&e.getPlayer().isSprinting()&&e.getTo()!=null&&e.getFrom().distanceSquared(e.getTo())>.05&&ThreadLocalRandom.current().nextInt(4)==0)visuals.effect(e.getPlayer(),MasteryVisualEffectManager.EventType.MOVEMENT,e.getPlayer().getLocation());
     }
     @EventHandler public void onInventory(InventoryClickEvent e){if(!(e.getWhoClicked() instanceof Player p))return;if(!e.getView().getTitle().equals("§0✦ MASTERY PROFILE"))return;e.setCancelled(true);if(e.getRawSlot()==22){p.closeInventory();activate(p,false);}if(e.getRawSlot()==24){p.closeInventory();activate(p,true);}}
     private boolean activate(Player p,boolean ultimate){
@@ -143,14 +143,14 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private void addCharge(Player p,double amount){Profile pr=profile(p);pr.charge=Math.min(100,pr.charge+amount);}
     private void gainXp(Player p,int amount){if(amount<=0)return;Profile pr=profile(p);if(pr.mastery==null)return;pr.xp+=amount;while(pr.level<getConfig().getInt("progression.max-level",50)&&pr.xp>=xpRequired(pr.level)){pr.xp-=xpRequired(pr.level);pr.level++;p.sendMessage("§d✦ Mastery level increased to §f"+pr.level+"§d!");p.playSound(p.getLocation(),"entity.player.levelup",.6f,1.4f);}}
     private long xpRequired(int level){return getConfig().getLong("progression.base-xp",100)+(long)(level-1)*getConfig().getLong("progression.xp-per-level",75);}
-    private void updateHud(){if(!getConfig().getBoolean("hud.enabled",true))return;for(Player p:Bukkit.getOnlinePlayers()){Profile pr=profile(p);if(pr.mastery==null)continue;long remain=Math.max(0,(pr.activeReady-System.currentTimeMillis()+999)/1000);String bar="§8✦ "+pr.mastery.color+pr.mastery.label+" §7Lv."+pr.level+" §8│ §b"+pr.mastery.active+" "+(remain>0?"§c"+remain+"s":"§aREADY")+" §8│ §dULT "+(int)pr.charge+"%"+(pr.charge>=100?" §d✦":"");p.sendActionBar(Component.text(bar));}}
+    private void updateHud(){if(!getConfig().getBoolean("hud.enabled",true))return;for(Player p:Bukkit.getOnlinePlayers()){Profile pr=profile(p);if(pr.mastery==null)continue;long remain=Math.max(0,(pr.activeReady-System.currentTimeMillis()+999)/1000);String glyph=switch(pr.mastery){case SWORD->"\uE000";case AXE->"\uE001";case BOW->"\uE002";case SHIELD->"\uE003";case SURVIVAL->"\uE004";};String bar=glyph+" §8✦ "+pr.mastery.color+pr.mastery.label+" §7Lv."+pr.level+" §8│ §b"+pr.mastery.active+" "+(remain>0?"§c"+remain+"s":"§aREADY")+" §8│ §dULT "+(int)pr.charge+"%"+(pr.charge>=100?" §d✦":"");p.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(bar));}}
     private void openMenu(Player p){
         ensureProfile(p);Profile pr=profile(p);Inventory inv=Bukkit.createInventory(null,45,"§0✦ MASTERY PROFILE");
         ItemStack filler=item(Material.BLACK_STAINED_GLASS_PANE," ");for(int i=0;i<45;i++)inv.setItem(i,filler);
         if(pr.mastery!=null){Mastery m=pr.mastery;inv.setItem(13,item(m.icon,m.color+"§l"+m.label+" MASTERY","§7Your assigned path.","§7Level: §f"+pr.level,"§7XP: §f"+pr.xp+" / "+xpRequired(pr.level),"§7Ultimate: §d"+(int)pr.charge+"%"));inv.setItem(20,item(Material.ENCHANTED_BOOK,"§bPassive: §f"+m.passive,"§7Always active; mastery-owned."));inv.setItem(22,item(Material.NETHER_STAR,"§dActive: §f"+m.active,"§7Click to activate"));inv.setItem(24,item(Material.NETHER_STAR,"§5Ultimate: §f"+m.ultimate,"§7Sneak + right-click to activate ultimate"));inv.setItem(31,item(Material.EXPERIENCE_BOTTLE,"§aProgression","§7Earn XP through combat and abilities."));}
         p.openInventory(inv);
     }
-    private ItemStack item(Material mat,String name,String... lore){ItemStack stack=new ItemStack(mat);ItemMeta meta=stack.getItemMeta();meta.displayName(Component.text(name.replace('§','§')));List<Component> lines=new ArrayList<>();for(String s:lore)lines.add(Component.text(s));meta.lore(lines);stack.setItemMeta(meta);return stack;}
+    private ItemStack item(Material mat,String name,String... lore){ItemStack stack=new ItemStack(mat);ItemMeta meta=stack.getItemMeta();meta.displayName(LegacyComponentSerializer.legacySection().deserialize(name));List<Component> lines=new ArrayList<>();for(String s:lore)lines.add(LegacyComponentSerializer.legacySection().deserialize(s));meta.lore(lines);stack.setItemMeta(meta);return stack;}
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         if(!(sender instanceof Player p)){if(args.length>=3&&args[0].equalsIgnoreCase("admin"))return admin(sender,args);sender.sendMessage("Player only.");return true;}
         if(args.length==0){openMenu(p);return true;}
