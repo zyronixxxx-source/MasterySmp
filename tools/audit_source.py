@@ -46,7 +46,7 @@ checks = {
     "resource-pack polling task is cleaned up": "packCheckTasks.remove(e.getPlayer().getUniqueId())" in source and "for(BukkitTask task:packCheckTasks.values())task.cancel()" in source,
     "open GUI refreshes after pack status changes": "refreshProfileMenu(Player player)" in source and "getOpenInventory().title().equals(LegacyComponentSerializer.legacySection().deserialize(\"§0✦ MASTERY PROFILE\")))openMenu(player)" in source,
     "pack-loaded state is cleaned up": "packLoaded.remove(e.getPlayer().getUniqueId())" in source and "packLoaded.clear()" in source,
-    "no private-use glyph dependency in plugin": "\\uE000" not in source,
+    "private-use HUD glyph is gated by pack status": "if(packLoaded.contains(p.getUniqueId()))" in source and "0xE000" in source,
     "resource pack 26.2 metadata": "'min_format':88,'max_format':88" in builder,
     "resource pack validates model targets": "Missing raw model" in builder,
     "resource pack contains every mastery item definition": "expected_models={kind+'_'+role for kind in colors for role in ('token','passive','active','ultimate')}" in builder and "actual_models==expected_models" in builder,
