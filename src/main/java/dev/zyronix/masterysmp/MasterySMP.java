@@ -116,7 +116,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         if(defender!=null){
             ensureProfile(defender);Profile d=profile(defender);
             if(d.mastery!=null){
-                if(d.mastery==Mastery.SHIELD&&defender.isBlocking()){e.setDamage(e.getDamage()*(1.0-getConfig().getDouble("abilities.shield.reduction",.35)));visuals.effect(defender,MasteryVisualEffectManager.EventType.BLOCK,defender.getLocation());if(attacker!=null){Vector push=attacker.getLocation().toVector().subtract(defender.getLocation().toVector()).normalize().multiply(.35);attacker.setVelocity(attacker.getVelocity().add(push));}}
+                if(d.mastery==Mastery.SHIELD&&defender.isBlocking()){double reduction=Math.max(0.0,Math.min(1.0,getConfig().getDouble("abilities.shield.reduction",.35)));e.setDamage(e.getDamage()*(1.0-reduction));visuals.effect(defender,MasteryVisualEffectManager.EventType.BLOCK,defender.getLocation());if(attacker!=null){Vector push=attacker.getLocation().toVector().subtract(defender.getLocation().toVector()).normalize().multiply(.35);attacker.setVelocity(attacker.getVelocity().add(push));}}
                 else visuals.effect(defender,MasteryVisualEffectManager.EventType.HURT,defender.getLocation());
                 if(d.mastery==Mastery.SURVIVAL&&defender.getHealth()<defender.getAttribute(Attribute.MAX_HEALTH).getValue()*.35)e.setDamage(e.getDamage()*.92);
             }
@@ -167,7 +167,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         runAbility(p,pr.mastery,ultimate);gainXp(p,getConfig().getInt("settings.xp-per-ability-use",3));return true;
     }
     private void runAbility(Player p,Mastery m,boolean ult){
-        Location origin=p.getLocation();double range=getConfig().getDouble("abilities.combat.range",7);double damage=getConfig().getDouble("abilities.combat.damage",3);
+        Location origin=p.getLocation();double range=Math.max(0.0,Math.min(64.0,getConfig().getDouble("abilities.combat.range",7)));double damage=Math.max(0.0,Math.min(100.0,getConfig().getDouble("abilities.combat.damage",3)));
         visuals.effect(p,ult?MasteryVisualEffectManager.EventType.ULTIMATE:MasteryVisualEffectManager.EventType.ACTIVE,origin);
         p.sendMessage("§8§lMASTERY §7» "+m.color+(ult?m.ultimate:m.active)+" §factivated!");
         switch(m){
@@ -180,7 +180,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         if(ult)p.showTitle(Title.title(LegacyComponentSerializer.legacySection().deserialize("§d✦ ULTIMATE"),LegacyComponentSerializer.legacySection().deserialize("§f"+m.ultimate),Title.Times.times(Duration.ofMillis(250),Duration.ofMillis(1750),Duration.ofMillis(500))));
     }
     private void damageNearby(Player owner,Location center,double radius,double damage){for(Entity ent:owner.getWorld().getNearbyEntities(center,radius,radius,radius))if(ent instanceof LivingEntity l&&l!=owner)l.damage(damage,owner);}
-    private void addCharge(Player p,double amount){Profile pr=profile(p);pr.charge=Math.min(100,pr.charge+amount);}
+    private void addCharge(Player p,double amount){Profile pr=profile(p);pr.charge=Math.max(0,Math.min(100,pr.charge+amount));}
     private void gainXp(Player p,int amount){if(amount<=0)return;Profile pr=profile(p);if(pr.mastery==null)return;pr.xp+=amount;while(pr.level<getConfig().getInt("progression.max-level",50)&&pr.xp>=xpRequired(pr.level)){pr.xp-=xpRequired(pr.level);pr.level++;p.sendMessage("§d✦ Mastery level increased to §f"+pr.level+"§d!");p.playSound(p.getLocation(),"entity.player.levelup",.6f,1.4f);}}
     private long xpRequired(int level){return getConfig().getLong("progression.base-xp",100)+(long)(level-1)*getConfig().getLong("progression.xp-per-level",75);}
     private void updateHud(){
