@@ -48,7 +48,7 @@ checks = {
     "online players are pack-checked on plugin enable": "for(Player p:Bukkit.getOnlinePlayers()){ensureProfile(p);startPackStatusCheck(p);}" in source,
     "pack polling avoids offline inventory access": "if(player.isOnline())refreshProfileMenu(player);" in source,
     "resource-pack polling task is cleaned up": "packCheckTasks.remove(e.getPlayer().getUniqueId())" in source and "for(BukkitTask task:packCheckTasks.values())task.cancel()" in source,
-    "open GUI refreshes after pack status changes": "refreshProfileMenu(Player player)" in source and "getOpenInventory().title().equals(LegacyComponentSerializer.legacySection().deserialize(\"§0✦ MASTERY PROFILE\")))openMenu(player)" in source,
+    "open GUI refreshes after pack status changes": "refreshProfileMenu(Player player)" in source and "getOpenInventory().getTopInventory().getHolder() instanceof MasteryMenuHolder" in source,
     "pack-loaded state is cleaned up": "packLoaded.remove(e.getPlayer().getUniqueId())" in source and "packLoaded.clear()" in source,
     "private-use HUD glyph is gated by pack status": "if(packLoaded.contains(p.getUniqueId()))" in source and "0xE000" in source,
     "resource pack 26.2 metadata": "'min_format':88,'max_format':88" in builder,
