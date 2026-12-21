@@ -10,7 +10,6 @@ settings:
 particles:
   enabled: true
   density: 1.0
-  radius: 40
 sounds:
   enabled: true
 hud:
