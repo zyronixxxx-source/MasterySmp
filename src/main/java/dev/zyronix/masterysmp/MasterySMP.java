@@ -47,6 +47,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private final Map<UUID,BukkitTask> visualTasks=new HashMap<>();
     private final Map<UUID,UUID> projectileOwners=new HashMap<>();
     private final Map<UUID,Long> movementVisualReady=new HashMap<>();
+    private final Set<UUID> hudPlayers=new HashSet<>();
     private File dataFile; private YamlConfiguration data; private MasteryVisualEffectManager visuals;
     private NamespacedKey masteryKey;
     private BukkitTask autosaveTask, hudTask;
@@ -72,6 +73,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     @Override public void onDisable(){
         if(autosaveTask!=null)autosaveTask.cancel();
         if(hudTask!=null)hudTask.cancel();
+        for(UUID id:hudPlayers){Player player=Bukkit.getPlayer(id);if(player!=null)player.sendActionBar(Component.empty());}hudPlayers.clear();
         for(BukkitTask task:visualTasks.values())task.cancel();visualTasks.clear();saveProfiles();
     }
     private void loadProfiles(){
@@ -90,7 +92,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         Profile pr=profile(p);if(pr.mastery==null&&getConfig().getBoolean("settings.assign-on-first-join",true)){Mastery[] all=Mastery.values();pr.mastery=all[ThreadLocalRandom.current().nextInt(all.length)];p.getPersistentDataContainer().set(masteryKey,PersistentDataType.STRING,pr.mastery.name());p.sendMessage("§8§lMASTERY §7» "+pr.mastery.color+"Your path has awakened: §l"+pr.mastery.label+"§r"+pr.mastery.color+"!");visuals.activation(p);}
     }
     @EventHandler public void onJoin(PlayerJoinEvent e){ensureProfile(e.getPlayer());}
-    @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();movementVisualReady.remove(e.getPlayer().getUniqueId());for(UUID projectile:new ArrayList<>(projectileOwners.keySet()))if(e.getPlayer().getUniqueId().equals(projectileOwners.get(projectile))){BukkitTask task=visualTasks.remove(projectile);if(task!=null)task.cancel();projectileOwners.remove(projectile);}saveProfiles();}
+    @EventHandler public void onQuit(PlayerQuitEvent e){BukkitTask t=visualTasks.remove(e.getPlayer().getUniqueId());if(t!=null)t.cancel();movementVisualReady.remove(e.getPlayer().getUniqueId());hudPlayers.remove(e.getPlayer().getUniqueId());for(UUID projectile:new ArrayList<>(projectileOwners.keySet()))if(e.getPlayer().getUniqueId().equals(projectileOwners.get(projectile))){BukkitTask task=visualTasks.remove(projectile);if(task!=null)task.cancel();projectileOwners.remove(projectile);}saveProfiles();}
     @EventHandler public void onMobDeath(EntityDeathEvent e){
         // PlayerDeathEvent extends EntityDeathEvent; passive mobs must not grant hostile-kill XP.
         if(!(e.getEntity() instanceof Monster))return;
@@ -187,10 +189,10 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private void gainXp(Player p,int amount){if(amount<=0)return;Profile pr=profile(p);if(pr.mastery==null)return;pr.xp=pr.xp>Long.MAX_VALUE-amount?Long.MAX_VALUE:pr.xp+amount;int maxLevel=Math.max(1,Math.min(10000,getConfig().getInt("progression.max-level",50)));while(pr.level<maxLevel){long required=xpRequired(pr.level);if(pr.xp<required)break;pr.xp-=required;pr.level++;p.sendMessage("§d✦ Mastery level increased to §f"+pr.level+"§d!");p.playSound(p.getLocation(),"entity.player.levelup",.6f,1.4f);}}
     private long xpRequired(int level){long base=Math.max(1,Math.min(1_000_000_000L,getConfig().getLong("progression.base-xp",100)));long step=Math.max(0,Math.min(1_000_000_000L,getConfig().getLong("progression.xp-per-level",75)));long extra=(long)Math.max(0,level-1)*step;return base>Long.MAX_VALUE-extra?Long.MAX_VALUE:base+extra;}
     private void updateHud(){
-        if(!getConfig().getBoolean("hud.enabled",true)){for(Player p:Bukkit.getOnlinePlayers())p.sendActionBar(Component.empty());return;}
+        if(!getConfig().getBoolean("hud.enabled",true)){for(UUID id:new HashSet<>(hudPlayers)){Player player=Bukkit.getPlayer(id);if(player!=null)player.sendActionBar(Component.empty());}hudPlayers.clear();return;}
         for(Player p:Bukkit.getOnlinePlayers()){
             Profile pr=profile(p);
-            if(pr.mastery==null){p.sendActionBar(Component.empty());continue;}
+            if(pr.mastery==null){if(hudPlayers.remove(p.getUniqueId()))p.sendActionBar(Component.empty());continue;}
             long remain=Math.max(0,(pr.activeReady-System.currentTimeMillis()+999)/1000);
             // Keep the HUD entirely vanilla-font compatible. A client without the
             // optional pack must never receive a custom-font glyph or missing model.
@@ -199,7 +201,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             String bar="§8✦ "+pr.mastery.color+pr.mastery.label+" §7Lv."+pr.level+
                     " §8│ §b"+pr.mastery.active+cooldown+
                     " §8│ §dULT "+(int)pr.charge+"%"+(pr.charge>=100?" §d✦":"");
-            p.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(glyph+" "+bar));
+            p.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(glyph+" "+bar));hudPlayers.add(p.getUniqueId());
         }
     }
     private void openMenu(Player p){
