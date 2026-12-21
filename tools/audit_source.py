@@ -21,6 +21,7 @@ checks = {
     "Shield ally buffs do not empower nearby enemies": "Team team=Bukkit.getScoreboardManager().getMainScoreboard().getEntryTeam(p.getName())" in source and "team.hasEntry(ally.getName())" in source,
     "Sword combo particles respect global toggle and density": "visuals.combo(attacker,e.getEntity().getLocation().add(0,1,0))" in source and "void combo(Player owner,Location at){if(enabled())" in source and "count(8)" in source,
     "sound toggle works independently from particles": "Mastery m=pr.mastery;if(m==null)return;" in source and "if(enabled())switch(m)" in source and "sounds.enabled" in source and "void activation(Player p){effect(p,EventType.ACTIVE,p.getLocation());}" in source,
+    "all direct gameplay sounds respect sound toggle": 'if(getConfig().getBoolean("sounds.enabled",true))p.playSound' in source and 'a.mastery==Mastery.BOW&&getConfig().getBoolean("sounds.enabled",true)' in source,
     "all particle emissions are centralized behind toggle": "visuals.combo(attacker" in source and "attacker.getWorld().spawnParticle" not in source,
     "movement particle throttle is cleaned up on quit": "movementVisualReady.remove(e.getPlayer().getUniqueId())" in source,
     "main-hand-only ability activation": "e.getHand()!=EquipmentSlot.HAND" in source,
