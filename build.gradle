@@ -3,8 +3,8 @@ group = 'dev.zyronix.masterysmp'
 version = '1.0.0'
 
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
-repositories { mavenCentral(); maven { url = 'https://repo.papermc.io/repository/maven-public/' } }
-dependencies { compileOnly 'io.papermc.paper:paper-api:26.2-R0.1-SNAPSHOT' }
+repositories { mavenCentral(); maven { url = 'https://repo.papermc.io/repository/maven-public/' }; maven { url = 'https://repo.papermc.io/repository/maven-releases/' } }
+dependencies { compileOnly 'io.papermc.paper:paper-api:26.2.build.129-stable' }
 
 processResources { filteringCharset = 'UTF-8' }
 
