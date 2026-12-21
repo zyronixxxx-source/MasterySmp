@@ -15,7 +15,8 @@ Use JDK 25 and Gradle 9+: `gradle clean build`. The plugin JAR is in `build/libs
 ## Commands
 
 - `/mastery` opens the profile menu.
-- `/mastery info`, `stats`, `ability` show profile, progression and activate the mastery active ability.
+- `/mastery info` and `/mastery stats` show your profile and progression.
+- `/mastery ability` activates your active ability; `/mastery ultimate` activates your ultimate when charged.
 - `/mastery admin assign <player> <sword|axe|bow|shield|survival>`
 - `/mastery admin reset <player>`, `reload`, `givexp <player> <amount>`
 
