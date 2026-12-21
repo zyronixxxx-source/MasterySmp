@@ -77,11 +77,11 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private void loadProfiles(){
         dataFile=new File(getDataFolder(),"players.yml"); if(!getDataFolder().exists())getDataFolder().mkdirs();
         data=YamlConfiguration.loadConfiguration(dataFile);
-        for(String id:data.getKeys(false)){try{UUID uuid=UUID.fromString(id);Profile p=new Profile();p.mastery=Mastery.parse(data.getString(id+".mastery",""));p.level=Math.max(1,Math.min(10000,data.getInt(id+".level",1)));p.xp=Math.max(0,data.getLong(id+".xp",0));p.charge=finiteClamp(data.getDouble(id+".charge",0),0,100,0);if(p.mastery!=null)profiles.put(uuid,p);}catch(Exception ignored){}}
+        for(String id:data.getKeys(false)){try{UUID uuid=UUID.fromString(id);Profile p=new Profile();p.mastery=Mastery.parse(data.getString(id+".mastery",""));p.level=Math.max(1,Math.min(10000,data.getInt(id+".level",1)));p.xp=Math.max(0,data.getLong(id+".xp",0));p.charge=finiteClamp(data.getDouble(id+".charge",0),0,100,0);p.activeReady=Math.max(0,data.getLong(id+".active-ready",0));p.ultimateReady=Math.max(0,data.getLong(id+".ultimate-ready",0));if(p.mastery!=null)profiles.put(uuid,p);}catch(Exception ignored){}}
     }
     private void saveProfiles(){
         if(data==null)return;
-        for(var entry:profiles.entrySet()){String k=entry.getKey().toString();Profile p=entry.getValue();data.set(k+".mastery",p.mastery==null?null:p.mastery.name());data.set(k+".level",p.level);data.set(k+".xp",p.xp);data.set(k+".charge",p.charge);}
+        for(var entry:profiles.entrySet()){String k=entry.getKey().toString();Profile p=entry.getValue();data.set(k+".mastery",p.mastery==null?null:p.mastery.name());data.set(k+".level",p.level);data.set(k+".xp",p.xp);data.set(k+".charge",p.charge);data.set(k+".active-ready",p.activeReady);data.set(k+".ultimate-ready",p.ultimateReady);}
         try{data.save(dataFile);}catch(IOException e){getLogger().severe("Could not save player data: "+e.getMessage());}
     }
     private static double finiteClamp(double value,double min,double max,double fallback){return Double.isFinite(value)?Math.max(min,Math.min(max,value)):fallback;}
