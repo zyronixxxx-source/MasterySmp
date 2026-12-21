@@ -13,7 +13,7 @@ checks = {
     "visual tasks are cancelled on plugin disable": "for(BukkitTask task:visualTasks.values())task.cancel();visualTasks.clear();" in source,
     "autosave interval is bounded": "Math.max(1,Math.min(86400,getConfig().getLong(\"settings.autosave-seconds\",60)))" in source,
     "HUD update interval is bounded": "Math.max(5,Math.min(1200,getConfig().getLong(\"settings.hud-update-ticks\",10)))" in source,
-    "passive mobs and players excluded from hostile XP": "if(!(e.getEntity() instanceof Monster))return;" in source,
+    "only hostile Enemy entities grant hostile-kill XP": "if(!(e.getEntity() instanceof Enemy))return;" in source,
     "cross-world movement guarded": "e.getFrom().getWorld()!=to.getWorld()" in source,
     "Survival movement particles are throttled": "movementVisualReady.getOrDefault(player.getUniqueId(),0L)" in source and "now+250L" in source,
     "Sword active ability renders its slash arc": "type==EventType.PROJECTILE_IMPACT||type==EventType.ACTIVE" in source and "arc(owner,center,c)" in source,
