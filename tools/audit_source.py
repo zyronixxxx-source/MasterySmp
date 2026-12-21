@@ -15,6 +15,7 @@ checks = {
     "HUD update interval is bounded": "Math.max(5,Math.min(1200,getConfig().getLong(\"settings.hud-update-ticks\",10)))" in source,
     "only hostile Enemy entities grant hostile-kill XP": "if(!(e.getEntity() instanceof Enemy))return;" in source,
     "cross-world movement guarded": "e.getFrom().getWorld()!=to.getWorld()" in source,
+    "movement particles ignore cancelled movement": "@EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void onMove" in source,
     "Survival movement particles are throttled": "movementVisualReady.getOrDefault(player.getUniqueId(),0L)" in source and "now+250L" in source,
     "Sword active ability renders its slash arc": "type==EventType.PROJECTILE_IMPACT||type==EventType.ACTIVE" in source and "arc(owner,center,c)" in source,
     "Shield active ability renders its barrier pulse": "else if(type==EventType.ACTIVE){w.spawnParticle(Particle.TOTEM_OF_UNDYING,center,count(14)" in source and "ring(owner,center,c,2.0)" in source,
