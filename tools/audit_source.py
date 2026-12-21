@@ -9,6 +9,8 @@ checks = {
     "hostile mob XP handler": "onMobDeath(EntityDeathEvent e)" in source and "settings.xp-per-hostile-kill" in source,
     "player deaths excluded from hostile XP": "if(e.getEntity() instanceof Player)return;" in source,
     "cross-world movement guarded": "e.getFrom().getWorld()!=to.getWorld()" in source,
+    "Survival movement particles are throttled": "movementVisualReady.getOrDefault(player.getUniqueId(),0L)" in source and "now+250L" in source,
+    "movement particle throttle is cleaned up on quit": "movementVisualReady.remove(e.getPlayer().getUniqueId())" in source,
     "main-hand-only ability activation": "e.getHand()!=EquipmentSlot.HAND" in source,
     "cooldown does not cancel normal right-click interactions": 'if(now<ready){p.sendMessage("§cReady in "+((ready-now+999)/1000)+"s.");return false;}' in source,
     "uncharged ultimate does not cancel normal right-click interactions": 'if(ultimate&&pr.charge<getConfig().getDouble("abilities.ultimate.charge",100)){p.sendMessage("§cYour ultimate needs more charge.");return false;}' in source,
