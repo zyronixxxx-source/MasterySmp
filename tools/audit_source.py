@@ -10,6 +10,8 @@ checks = {
     "passive mobs and players excluded from hostile XP": "if(!(e.getEntity() instanceof Monster))return;" in source,
     "cross-world movement guarded": "e.getFrom().getWorld()!=to.getWorld()" in source,
     "Survival movement particles are throttled": "movementVisualReady.getOrDefault(player.getUniqueId(),0L)" in source and "now+250L" in source,
+    "Sword active ability renders its slash arc": "type==EventType.PROJECTILE_IMPACT||type==EventType.ACTIVE" in source and "arc(owner,center,c)" in source,
+    "Shield active ability renders its barrier pulse": "else if(type==EventType.ACTIVE){w.spawnParticle(Particle.TOTEM_OF_UNDYING,center,count(14)" in source and "ring(owner,center,c,2.0)" in source,
     "movement particle throttle is cleaned up on quit": "movementVisualReady.remove(e.getPlayer().getUniqueId())" in source,
     "main-hand-only ability activation": "e.getHand()!=EquipmentSlot.HAND" in source,
     "cooldown does not cancel normal right-click interactions": 'if(now<ready){p.sendMessage("§cReady in "+((ready-now+999)/1000)+"s.");return false;}' in source,
