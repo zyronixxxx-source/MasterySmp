@@ -41,6 +41,7 @@ checks = {
     "custom GUI models only apply after pack acceptance": "if(packLoaded.contains(player.getUniqueId()))" in source and "meta.setItemModel(new NamespacedKey(\"mastery\",model))" in source,
     "resource pack status tracks successful load": "status==PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED" in source and "packLoaded.remove(id)" in source,
     "server-properties pack status is polled": "startPackStatusCheck(Player player)" in source and "player.hasResourcePack()" in source and "elapsed[0]>=1200" in source,
+    "pack polling avoids offline inventory access": "if(player.isOnline())refreshProfileMenu(player);" in source,
     "resource-pack polling task is cleaned up": "packCheckTasks.remove(e.getPlayer().getUniqueId())" in source and "for(BukkitTask task:packCheckTasks.values())task.cancel()" in source,
     "open GUI refreshes after pack status changes": "refreshProfileMenu(Player player)" in source and "getOpenInventory().title().equals(LegacyComponentSerializer.legacySection().deserialize(\"§0✦ MASTERY PROFILE\")))openMenu(player)" in source,
     "pack-loaded state is cleaned up": "packLoaded.remove(e.getPlayer().getUniqueId())" in source and "packLoaded.clear()" in source,
