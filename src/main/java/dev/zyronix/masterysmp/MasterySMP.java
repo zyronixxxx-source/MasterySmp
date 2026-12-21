@@ -47,7 +47,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private NamespacedKey masteryKey;
 
     @Override public void onEnable(){
-        saveDefaultConfig(); saveResource("masteries.yml",false); saveResource("abilities.yml",false); saveResource("messages.yml",false);
+        saveDefaultConfig();
         masteryKey=new NamespacedKey(this,"mastery"); visuals=new MasteryVisualEffectManager(this);
         loadProfiles(); Bukkit.getPluginManager().registerEvents(this,this);
         Objects.requireNonNull(getCommand("mastery")).setExecutor(this); Objects.requireNonNull(getCommand("mastery")).setTabCompleter(this);
@@ -156,8 +156,8 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             case SWORD -> {if(!ult){Vector dir=horizontalDirection(p);for(int i=1;i<=5;i++){Location point=origin.clone().add(dir.clone().multiply(i));damageNearby(p,point,1.5,damage);}}else{for(Entity ent:p.getNearbyEntities(range,3,range))if(ent instanceof LivingEntity l&&l!=p){l.damage(damage+2,p);l.setVelocity(l.getVelocity().add(new Vector(0,.25,0)));}}}
             case AXE -> {double r=ult?range+2:range;for(Entity ent:p.getNearbyEntities(r,3,r))if(ent instanceof LivingEntity l&&l!=p){l.damage(damage+(ult?3:1),p);Vector knock=l.getLocation().toVector().subtract(origin.toVector()).setY(0);if(knock.lengthSquared()<1.0E-8)knock=horizontalDirection(p);knock.normalize().multiply(ult?1.15:.65);knock.setY(.28);l.setVelocity(l.getVelocity().add(knock));}}
             case BOW -> {if(!ult){for(int i=-1;i<=1;i++){Arrow a=p.launchProjectile(Arrow.class);Vector v=p.getEyeLocation().getDirection().clone().rotateAroundY(i*.12).normalize().multiply(2.4);a.setVelocity(v);a.setDamage(2.5);a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);}}else{for(int i=0;i<5;i++){Arrow a=p.launchProjectile(Arrow.class);a.setVelocity(p.getEyeLocation().getDirection().clone().rotateAroundY((i-2)*.18).multiply(2.7));a.setDamage(3.5);a.setFireTicks(20);a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);}}}
-            case SHIELD -> {int ticks=(int)(getConfig().getLong("abilities.active.duration",5)*20);if(ult)ticks*=2;p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION,ticks,ult?2:0));for(Entity ent:p.getNearbyEntities(ult?range:3,3,ult?range:3))if(ent instanceof Player ally&&ally!=p){ally.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}}
-            case SURVIVAL -> {double heal=ult?8:getConfig().getDouble("abilities.survival.heal",4);p.setHealth(Math.min(p.getAttribute(Attribute.MAX_HEALTH).getValue(),p.getHealth()+heal));int ticks=(int)(getConfig().getLong("abilities.active.duration",5)*20)*(ult?2:1);p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,ticks,ult?1:0));p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}
+            case SHIELD -> {int ticks=(int)Math.min(Integer.MAX_VALUE,Math.max(1,getConfig().getLong(ult?"abilities.ultimate.duration":"abilities.active.duration",5))*20L);p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION,ticks,ult?2:0));for(Entity ent:p.getNearbyEntities(ult?range:3,3,ult?range:3))if(ent instanceof Player ally&&ally!=p){ally.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}}
+            case SURVIVAL -> {double heal=ult?8:getConfig().getDouble("abilities.survival.heal",4);p.setHealth(Math.min(p.getAttribute(Attribute.MAX_HEALTH).getValue(),p.getHealth()+heal));int ticks=(int)Math.min(Integer.MAX_VALUE,Math.max(1,getConfig().getLong(ult?"abilities.ultimate.duration":"abilities.active.duration",5))*20L);p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,ticks,ult?1:0));p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}
         }
         if(ult)p.sendTitle("§d✦ ULTIMATE","§f"+m.ultimate,5,35,10);
     }
@@ -174,9 +174,9 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             // Keep the HUD entirely vanilla-font compatible. A client without the
             // optional pack must never receive a custom-font glyph or missing model.
             String glyph="["+pr.mastery.label.toUpperCase(Locale.ROOT)+"]";
+            String cooldown=getConfig().getBoolean("hud.show-cooldown",true)?(remain>0?" §c"+remain+"s":" §aREADY"):"";
             String bar="§8✦ "+pr.mastery.color+pr.mastery.label+" §7Lv."+pr.level+
-                    " §8│ §b"+pr.mastery.active+" "+
-                    (remain>0?"§c"+remain+"s":"§aREADY")+
+                    " §8│ §b"+pr.mastery.active+cooldown+
                     " §8│ §dULT "+(int)pr.charge+"%"+(pr.charge>=100?" §d✦":"");
             p.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(glyph+" "+bar));
         }
