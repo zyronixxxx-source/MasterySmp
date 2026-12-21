@@ -13,6 +13,7 @@ checks = {
     "cooldown does not cancel normal right-click interactions": 'if(now<ready){p.sendMessage("§cReady in "+((ready-now+999)/1000)+"s.");return false;}' in source,
     "uncharged ultimate does not cancel normal right-click interactions": 'if(ultimate&&pr.charge<getConfig().getDouble("abilities.ultimate.charge",100)){p.sendMessage("§cYour ultimate needs more charge.");return false;}' in source,
     "projectile task captures entity rather than event object": "Projectile projectile=e.getEntity();" in source and "projectile.isValid()" in source and "projectile.getLocation()" in source,
+    "sword slash deduplicates targets across overlapping hit zones": "Set<UUID> hit=new HashSet<>();" in source and "hit.add(l.getUniqueId())" in source,
     "inventory drag event import exists": "import org.bukkit.event.inventory.InventoryDragEvent;" in source,
     "profile GUI drag protection": "onInventoryDrag(InventoryDragEvent e)" in source and "e.setCancelled(true)" in source[source.index("onInventoryDrag(InventoryDragEvent e)"):source.index("private boolean activate")],
     "console admin subcommands accepted": 'args.length>=2&&args[0].equalsIgnoreCase("admin")' in source,
