@@ -118,8 +118,33 @@ with zipfile.ZipFile(zip_path,'w',zipfile.ZIP_DEFLATED,9) as z:
         if f.is_file(): z.write(f,f.relative_to(ROOT).as_posix())
 # Validate JSON, PNG signatures, font character mapping, item definitions and model targets.
 for f in ROOT.rglob('*.json'): json.loads(f.read_text(encoding='utf8'))
+def validate_png(path):
+    data=path.read_bytes()
+    if data[:8]!=b'\x89PNG\r\n\x1a\n':
+        raise SystemExit(f'Invalid PNG signature: {path}')
+    offset=8; width=height=None; compressed=[]; saw_end=False
+    while offset<len(data):
+        if offset+12>len(data): raise SystemExit(f'Truncated PNG chunk: {path}')
+        length=struct.unpack('>I',data[offset:offset+4])[0]
+        tag=data[offset+4:offset+8]; start=offset+8; end=start+length
+        if end+4>len(data): raise SystemExit(f'Truncated PNG payload: {path}')
+        payload=data[start:end]
+        expected=struct.unpack('>I',data[end:end+4])[0]
+        if zlib.crc32(tag+payload)&0xffffffff!=expected: raise SystemExit(f'PNG CRC mismatch: {path}')
+        if tag==b'IHDR':
+            width,height,depth,color,compression,filter_method,interlace=struct.unpack('>2I5B',payload)
+            if depth!=8 or color!=6 or compression!=0 or filter_method!=0 or interlace!=0:
+                raise SystemExit(f'Unsupported PNG encoding: {path}')
+        elif tag==b'IDAT': compressed.append(payload)
+        elif tag==b'IEND': saw_end=True; offset=end+4; break
+        offset=end+4
+    if not saw_end or width is None or height is None or not compressed:
+        raise SystemExit(f'Incomplete PNG structure: {path}')
+    raw=zlib.decompress(b''.join(compressed))
+    if len(raw)!=(width*4+1)*height:
+        raise SystemExit(f'Invalid PNG pixel payload size: {path}')
 for f in ROOT.rglob('*.png'):
-    if f.read_bytes()[:8]!=b'\x89PNG\r\n\x1a\n': raise SystemExit(f'Invalid PNG: {f}')
+    validate_png(f)
 font=json.loads((fontdir/'mastery.json').read_text())
 for provider in font['providers']:
     image_path=ROOT/'assets'/'mastery'/'textures'/'font'/Path(provider['file']).name
