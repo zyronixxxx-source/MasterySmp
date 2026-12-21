@@ -171,6 +171,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         }
     }
     @EventHandler public void onInteract(PlayerInteractEvent e){
+        if(e.isCancelled())return;
         // PlayerInteractEvent may fire for both hands; only activate once per click.
         if(e.getHand()!=EquipmentSlot.HAND)return;
         if(!e.getPlayer().isSneaking())return;
@@ -187,7 +188,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             visuals.effect(player,MasteryVisualEffectManager.EventType.MOVEMENT,player.getLocation());
         }
     }
-    @EventHandler public void onInventory(InventoryClickEvent e){if(!(e.getWhoClicked() instanceof Player p))return;if(!(e.getView().getTopInventory().getHolder() instanceof MasteryMenuHolder))return;e.setCancelled(true);if(e.getRawSlot()==22){p.closeInventory();activate(p,false);}if(e.getRawSlot()==24){p.closeInventory();activate(p,true);}}
+    @EventHandler public void onInventory(InventoryClickEvent e){if(e.isCancelled())return;if(!(e.getWhoClicked() instanceof Player p))return;if(!(e.getView().getTopInventory().getHolder() instanceof MasteryMenuHolder))return;e.setCancelled(true);if(e.getRawSlot()==22){p.closeInventory();activate(p,false);}if(e.getRawSlot()==24){p.closeInventory();activate(p,true);}}
     @EventHandler public void onInventoryDrag(InventoryDragEvent e){
         if(e.getView().getTopInventory().getHolder() instanceof MasteryMenuHolder)e.setCancelled(true);
     }
