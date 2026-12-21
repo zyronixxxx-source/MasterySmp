@@ -128,5 +128,19 @@ for provider in font['providers']:
 for definition in itemsdir.glob('*.json'):
     model_id=json.loads(definition.read_text())['model']['model']
     namespace,path=model_id.split(':',1)
-    assert (ROOT/'assets'/namespace/'models'/(path+'.json')).exists(), f'Missing raw model: {model_id}'
-print(f'Generated {zip_path} with {sum(1 for f in ROOT.rglob("*") if f.is_file())} assets; JSON and PNG checks passed.')
+    model_path=ROOT/'assets'/namespace/'models'/(path+'.json')
+    assert model_path.exists(), f'Missing raw model: {model_id}'
+    model=json.loads(model_path.read_text(encoding='utf8'))
+    for texture in model.get('textures',{}).values():
+        if texture.startswith('#'):
+            continue
+        texture_ns,texture_path=texture.split(':',1)
+        texture_file=ROOT/'assets'/texture_ns/'textures'/(texture_path+'.png')
+        assert texture_file.exists(), f'Missing texture {texture} referenced by {model_path}'
+meta=json.loads((ROOT/'pack.mcmeta').read_text(encoding='utf8'))['pack']
+assert meta.get('min_format')==88 and meta.get('max_format')==88, 'Resource pack metadata must target Java 26.2 resource format 88'
+with zipfile.ZipFile(zip_path) as archive:
+    assert 'pack.mcmeta' in archive.namelist(), 'pack.mcmeta must be at ZIP root'
+    corrupt=archive.testzip()
+    assert corrupt is None, f'Corrupt ZIP entry: {corrupt}'
+print(f'Generated {zip_path} with {sum(1 for f in ROOT.rglob("*") if f.is_file())} assets; JSON, PNG, texture references, metadata and ZIP integrity passed.')
