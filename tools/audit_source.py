@@ -17,6 +17,9 @@ checks = {
     "no private-use glyph dependency in plugin": "\\uE000" not in source,
     "resource pack 26.2 metadata": "'min_format':88,'max_format':88" in builder,
     "resource pack validates model targets": "Missing raw model" in builder,
+    "HUD cooldown setting is honored": "getBoolean(\"hud.show-cooldown\",true)" in source,
+    "ultimate duration setting is honored": 'ult?"abilities.ultimate.duration":"abilities.active.duration"' in source,
+    "inactive draft YAML files are not copied to live config": 'saveResource("masteries.yml"' not in source and 'saveResource("abilities.yml"' not in source,
 }
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
