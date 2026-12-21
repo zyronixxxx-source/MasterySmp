@@ -24,7 +24,7 @@ checks = {
     "all particle emissions are centralized behind toggle": "visuals.combo(attacker" in source and "attacker.getWorld().spawnParticle" not in source,
     "movement particle throttle is cleaned up on quit": "movementVisualReady.remove(e.getPlayer().getUniqueId())" in source,
     "main-hand-only ability activation": "e.getHand()!=EquipmentSlot.HAND" in source,
-    "cancelled right-click events do not activate": "onInteract(PlayerInteractEvent e){\n        if(e.isCancelled())return;" in source,
+    "cancelled right-click events do not activate": "@EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void onInteract(PlayerInteractEvent e)" in source,
     "combat and interaction handlers run after protection checks": "@EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void onDamage" in source and "@EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void onInteract" in source and "@EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void onInventory" in source,
     "cancelled GUI clicks do not activate": "onInventory(InventoryClickEvent e){if(e.isCancelled())return;" in source,
     "shared ability activation enforces permission": 'if(!p.hasPermission("masterysmp.use")&&!p.hasPermission("masterysmp.admin"))' in source,
