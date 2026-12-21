@@ -7,7 +7,7 @@ description: Five-path mastery progression, abilities and mastery-owned combat v
 commands:
   mastery:
     description: Open your mastery profile and use abilities.
-    usage: /mastery [info|stats|ability|admin]
+    usage: /mastery [info|stats|ability|ultimate|admin]
     aliases: [ms]
 permissions:
   masterysmp.admin:
