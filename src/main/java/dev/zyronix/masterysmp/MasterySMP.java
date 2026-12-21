@@ -109,11 +109,19 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         }
     }
     private Player resolvePlayer(Entity entity){if(entity instanceof Player p)return p;if(entity instanceof Projectile projectile&&projectile.getShooter() instanceof Player p)return p;return null;}
+    private Vector horizontalDirection(Player player){
+        Vector direction=player.getLocation().getDirection().setY(0);
+        if(direction.lengthSquared()<1.0E-8){double yaw=Math.toRadians(player.getLocation().getYaw());direction=new Vector(-Math.sin(yaw),0,Math.cos(yaw));}
+        return direction.normalize();
+    }
     @EventHandler public void onProjectileLaunch(ProjectileLaunchEvent e){
         if(e.getEntity().getShooter() instanceof Player p){ensureProfile(p);if(profile(p).mastery==Mastery.BOW){UUID id=e.getEntity().getUniqueId();BukkitTask task=Bukkit.getScheduler().runTaskTimer(this,()->{if(!e.getEntity().isValid()){BukkitTask t=visualTasks.remove(id);projectileOwners.remove(id);if(t!=null)t.cancel();return;}visuals.projectileTrail(p,e.getEntity().getLocation());},1,2);visualTasks.put(id,task);projectileOwners.put(id,p.getUniqueId());}}
     }
     @EventHandler public void onProjectileHit(ProjectileHitEvent e){
-        if(e.getEntity().getShooter() instanceof Player p){BukkitTask t=visualTasks.remove(e.getEntity().getUniqueId());projectileOwners.remove(e.getEntity().getUniqueId());if(t!=null)t.cancel();visuals.effect(p,MasteryVisualEffectManager.EventType.PROJECTILE_IMPACT,e.getEntity().getLocation());}
+        if(e.getEntity().getShooter() instanceof Player p){
+            BukkitTask t=visualTasks.remove(e.getEntity().getUniqueId());projectileOwners.remove(e.getEntity().getUniqueId());if(t!=null)t.cancel();
+            if(profile(p).mastery==Mastery.BOW)visuals.effect(p,MasteryVisualEffectManager.EventType.PROJECTILE_IMPACT,e.getEntity().getLocation());
+        }
     }
     @EventHandler public void onInteract(PlayerInteractEvent e){
         // PlayerInteractEvent may fire for both hands; only activate once per click.
@@ -145,8 +153,8 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         visuals.effect(p,ult?MasteryVisualEffectManager.EventType.ULTIMATE:MasteryVisualEffectManager.EventType.ACTIVE,origin);
         p.sendMessage("§8§lMASTERY §7» "+m.color+(ult?m.ultimate:m.active)+" §factivated!");
         switch(m){
-            case SWORD -> {if(!ult){Vector dir=p.getLocation().getDirection().setY(0).normalize();for(int i=1;i<=5;i++){Location point=origin.clone().add(dir.clone().multiply(i));damageNearby(p,point,1.5,damage);}}else{for(Entity ent:p.getNearbyEntities(range,3,range))if(ent instanceof LivingEntity l&&l!=p){l.damage(damage+2,p);l.setVelocity(l.getVelocity().add(new Vector(0,.25,0)));}}}
-            case AXE -> {double r=ult?range+2:range;for(Entity ent:p.getNearbyEntities(r,3,r))if(ent instanceof LivingEntity l&&l!=p){l.damage(damage+(ult?3:1),p);Vector knock=l.getLocation().toVector().subtract(origin.toVector()).normalize().multiply(ult?1.15:.65);knock.setY(.28);l.setVelocity(l.getVelocity().add(knock));}}
+            case SWORD -> {if(!ult){Vector dir=horizontalDirection(p);for(int i=1;i<=5;i++){Location point=origin.clone().add(dir.clone().multiply(i));damageNearby(p,point,1.5,damage);}}else{for(Entity ent:p.getNearbyEntities(range,3,range))if(ent instanceof LivingEntity l&&l!=p){l.damage(damage+2,p);l.setVelocity(l.getVelocity().add(new Vector(0,.25,0)));}}}
+            case AXE -> {double r=ult?range+2:range;for(Entity ent:p.getNearbyEntities(r,3,r))if(ent instanceof LivingEntity l&&l!=p){l.damage(damage+(ult?3:1),p);Vector knock=l.getLocation().toVector().subtract(origin.toVector()).setY(0);if(knock.lengthSquared()<1.0E-8)knock=horizontalDirection(p);knock.normalize().multiply(ult?1.15:.65);knock.setY(.28);l.setVelocity(l.getVelocity().add(knock));}}
             case BOW -> {if(!ult){for(int i=-1;i<=1;i++){Arrow a=p.launchProjectile(Arrow.class);Vector v=p.getEyeLocation().getDirection().clone().rotateAroundY(i*.12).normalize().multiply(2.4);a.setVelocity(v);a.setDamage(2.5);a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);}}else{for(int i=0;i<5;i++){Arrow a=p.launchProjectile(Arrow.class);a.setVelocity(p.getEyeLocation().getDirection().clone().rotateAroundY((i-2)*.18).multiply(2.7));a.setDamage(3.5);a.setFireTicks(20);a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);}}}
             case SHIELD -> {int ticks=(int)(getConfig().getLong("abilities.active.duration",5)*20);if(ult)ticks*=2;p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION,ticks,ult?2:0));for(Entity ent:p.getNearbyEntities(ult?range:3,3,ult?range:3))if(ent instanceof Player ally&&ally!=p){ally.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}}
             case SURVIVAL -> {double heal=ult?8:getConfig().getDouble("abilities.survival.heal",4);p.setHealth(Math.min(p.getAttribute(Attribute.MAX_HEALTH).getValue(),p.getHealth()+heal));int ticks=(int)(getConfig().getLong("abilities.active.duration",5)*20)*(ult?2:1);p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,ticks,ult?1:0));p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}
@@ -241,6 +249,6 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         void activation(Player p){if(enabled()){effect(p,EventType.ACTIVE,p.getLocation());}}
         void projectileTrail(Player p,Location at){if(!enabled())return;at.getWorld().spawnParticle(Particle.END_ROD,at,1,0,0,0,0);at.getWorld().spawnParticle(Particle.DUST,at,1,0,0,0,0,new Particle.DustOptions(Color.fromRGB(177,105,255),1f));}
         private void ring(Player owner,Location center,Color color,double radius){int points=Math.max(12,count(28));for(int i=0;i<points;i++){double a=2*Math.PI*i/points;Location p=center.clone().add(Math.cos(a)*radius,0,Math.sin(a)*radius);owner.getWorld().spawnParticle(Particle.DUST,p,1,0,0,0,0,new Particle.DustOptions(color,1.15f));}}
-        private void arc(Player owner,Location center,Color color){Vector forward=owner.getLocation().getDirection().setY(0).normalize();Vector side=new Vector(-forward.getZ(),0,forward.getX());for(int i=0;i<=12;i++){double a=Math.PI*i/12;Vector v=forward.clone().multiply(Math.cos(a)).add(side.clone().multiply(Math.sin(a)));Location point=center.clone().add(v.multiply(1.15));owner.getWorld().spawnParticle(Particle.END_ROD,point,1,0,0,0,0);owner.getWorld().spawnParticle(Particle.DUST,point,1,0,0,0,0,new Particle.DustOptions(color,1.1f));}}
+        private void arc(Player owner,Location center,Color color){Vector forward=horizontalDirection(owner);Vector side=new Vector(-forward.getZ(),0,forward.getX());for(int i=0;i<=12;i++){double a=Math.PI*i/12;Vector v=forward.clone().multiply(Math.cos(a)).add(side.clone().multiply(Math.sin(a)));Location point=center.clone().add(v.multiply(1.15));owner.getWorld().spawnParticle(Particle.END_ROD,point,1,0,0,0,0);owner.getWorld().spawnParticle(Particle.DUST,point,1,0,0,0,0,new Particle.DustOptions(color,1.1f));}}
     }
 }
