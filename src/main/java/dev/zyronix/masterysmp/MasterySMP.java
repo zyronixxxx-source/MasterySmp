@@ -178,7 +178,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         if(e.getAction()!=Action.RIGHT_CLICK_AIR&&e.getAction()!=Action.RIGHT_CLICK_BLOCK)return;
         if(e.getPlayer().hasPermission("masterysmp.use")&&activate(e.getPlayer(),false))e.setCancelled(true);
     }
-    @EventHandler public void onMove(PlayerMoveEvent e){
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void onMove(PlayerMoveEvent e){
         // A teleport can change worlds; Location#distanceSquared rejects cross-world pairs.
         Location to=e.getTo();
         if(to==null||e.getFrom().getWorld()!=to.getWorld())return;
