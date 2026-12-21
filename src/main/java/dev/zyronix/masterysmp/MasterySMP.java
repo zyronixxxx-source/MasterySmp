@@ -76,13 +76,14 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
     private void loadProfiles(){
         dataFile=new File(getDataFolder(),"players.yml"); if(!getDataFolder().exists())getDataFolder().mkdirs();
         data=YamlConfiguration.loadConfiguration(dataFile);
-        for(String id:data.getKeys(false)){try{UUID uuid=UUID.fromString(id);Profile p=new Profile();p.mastery=Mastery.parse(data.getString(id+".mastery",""));p.level=data.getInt(id+".level",1);p.xp=data.getLong(id+".xp",0);p.charge=data.getDouble(id+".charge",0);if(p.mastery!=null)profiles.put(uuid,p);}catch(Exception ignored){}}
+        for(String id:data.getKeys(false)){try{UUID uuid=UUID.fromString(id);Profile p=new Profile();p.mastery=Mastery.parse(data.getString(id+".mastery",""));p.level=Math.max(1,Math.min(10000,data.getInt(id+".level",1)));p.xp=Math.max(0,data.getLong(id+".xp",0));p.charge=finiteClamp(data.getDouble(id+".charge",0),0,100,0);if(p.mastery!=null)profiles.put(uuid,p);}catch(Exception ignored){}}
     }
     private void saveProfiles(){
         if(data==null)return;
         for(var entry:profiles.entrySet()){String k=entry.getKey().toString();Profile p=entry.getValue();data.set(k+".mastery",p.mastery==null?null:p.mastery.name());data.set(k+".level",p.level);data.set(k+".xp",p.xp);data.set(k+".charge",p.charge);}
         try{data.save(dataFile);}catch(IOException e){getLogger().severe("Could not save player data: "+e.getMessage());}
     }
+    private static double finiteClamp(double value,double min,double max,double fallback){return Double.isFinite(value)?Math.max(min,Math.min(max,value)):fallback;}
     private Profile profile(Player p){return profiles.computeIfAbsent(p.getUniqueId(),id->new Profile());}
     private void ensureProfile(Player p){
         Profile pr=profile(p);if(pr.mastery==null&&getConfig().getBoolean("settings.assign-on-first-join",true)){Mastery[] all=Mastery.values();pr.mastery=all[ThreadLocalRandom.current().nextInt(all.length)];p.getPersistentDataContainer().set(masteryKey,PersistentDataType.STRING,pr.mastery.name());p.sendMessage("§8§lMASTERY §7» "+pr.mastery.color+"Your path has awakened: §l"+pr.mastery.label+"§r"+pr.mastery.color+"!");visuals.activation(p);}
@@ -175,14 +176,14 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
             case AXE -> {double r=ult?range+2:range;for(Entity ent:p.getNearbyEntities(r,3,r))if(ent instanceof LivingEntity l&&l!=p){l.damage(damage+(ult?3:1),p);Vector knock=l.getLocation().toVector().subtract(origin.toVector()).setY(0);if(knock.lengthSquared()<1.0E-8)knock=horizontalDirection(p);knock.normalize().multiply(ult?1.15:.65);knock.setY(.28);l.setVelocity(l.getVelocity().add(knock));}}
             case BOW -> {if(!ult){for(int i=-1;i<=1;i++){Arrow a=p.launchProjectile(Arrow.class);Vector v=p.getEyeLocation().getDirection().clone().rotateAroundY(i*.12).normalize().multiply(2.4);a.setVelocity(v);a.setDamage(2.5);a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);}}else{for(int i=0;i<5;i++){Arrow a=p.launchProjectile(Arrow.class);a.setVelocity(p.getEyeLocation().getDirection().clone().rotateAroundY((i-2)*.18).multiply(2.7));a.setDamage(3.5);a.setFireTicks(20);a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);}}}
             case SHIELD -> {int ticks=(int)Math.min(Integer.MAX_VALUE,Math.max(1,getConfig().getLong(ult?"abilities.ultimate.duration":"abilities.active.duration",5))*20L);p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION,ticks,ult?2:0));for(Entity ent:p.getNearbyEntities(ult?range:3,3,ult?range:3))if(ent instanceof Player ally&&ally!=p){ally.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}}
-            case SURVIVAL -> {double heal=ult?8:getConfig().getDouble("abilities.survival.heal",4);p.setHealth(Math.min(p.getAttribute(Attribute.MAX_HEALTH).getValue(),p.getHealth()+heal));int ticks=(int)Math.min(Integer.MAX_VALUE,Math.max(1,getConfig().getLong(ult?"abilities.ultimate.duration":"abilities.active.duration",5))*20L);p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,ticks,ult?1:0));p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}
+            case SURVIVAL -> {double maxHealth=p.getAttribute(Attribute.MAX_HEALTH)==null?20.0:p.getAttribute(Attribute.MAX_HEALTH).getValue();double heal=ult?8:finiteClamp(getConfig().getDouble("abilities.survival.heal",4),0,maxHealth,4);p.setHealth(Math.min(maxHealth,p.getHealth()+heal));int ticks=(int)Math.min(Integer.MAX_VALUE,Math.max(1,getConfig().getLong(ult?"abilities.ultimate.duration":"abilities.active.duration",5))*20L);p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION,ticks,ult?2:1));p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED,ticks,ult?1:0));p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,ticks,0));}
         }
         if(ult)p.showTitle(Title.title(LegacyComponentSerializer.legacySection().deserialize("§d✦ ULTIMATE"),LegacyComponentSerializer.legacySection().deserialize("§f"+m.ultimate),Title.Times.times(Duration.ofMillis(250),Duration.ofMillis(1750),Duration.ofMillis(500))));
     }
     private void damageNearby(Player owner,Location center,double radius,double damage){for(Entity ent:owner.getWorld().getNearbyEntities(center,radius,radius,radius))if(ent instanceof LivingEntity l&&l!=owner)l.damage(damage,owner);}
-    private void addCharge(Player p,double amount){Profile pr=profile(p);pr.charge=Math.max(0,Math.min(100,pr.charge+amount));}
-    private void gainXp(Player p,int amount){if(amount<=0)return;Profile pr=profile(p);if(pr.mastery==null)return;pr.xp+=amount;while(pr.level<getConfig().getInt("progression.max-level",50)&&pr.xp>=xpRequired(pr.level)){pr.xp-=xpRequired(pr.level);pr.level++;p.sendMessage("§d✦ Mastery level increased to §f"+pr.level+"§d!");p.playSound(p.getLocation(),"entity.player.levelup",.6f,1.4f);}}
-    private long xpRequired(int level){return getConfig().getLong("progression.base-xp",100)+(long)(level-1)*getConfig().getLong("progression.xp-per-level",75);}
+    private void addCharge(Player p,double amount){Profile pr=profile(p);double safeAmount=finiteClamp(amount,0,100,0);pr.charge=finiteClamp(pr.charge+safeAmount,0,100,0);}
+    private void gainXp(Player p,int amount){if(amount<=0)return;Profile pr=profile(p);if(pr.mastery==null)return;pr.xp=pr.xp>Long.MAX_VALUE-amount?Long.MAX_VALUE:pr.xp+amount;int maxLevel=Math.max(1,Math.min(10000,getConfig().getInt("progression.max-level",50)));while(pr.level<maxLevel){long required=xpRequired(pr.level);if(pr.xp<required)break;pr.xp-=required;pr.level++;p.sendMessage("§d✦ Mastery level increased to §f"+pr.level+"§d!");p.playSound(p.getLocation(),"entity.player.levelup",.6f,1.4f);}}
+    private long xpRequired(int level){long base=Math.max(1,Math.min(1_000_000_000L,getConfig().getLong("progression.base-xp",100)));long step=Math.max(0,Math.min(1_000_000_000L,getConfig().getLong("progression.xp-per-level",75)));long extra=(long)Math.max(0,level-1)*step;return base>Long.MAX_VALUE-extra?Long.MAX_VALUE:base+extra;}
     private void updateHud(){
         if(!getConfig().getBoolean("hud.enabled",true))return;
         for(Player p:Bukkit.getOnlinePlayers()){
@@ -249,7 +250,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         private final MasterySMP plugin;
         MasteryVisualEffectManager(MasterySMP plugin){this.plugin=plugin;}
         private boolean enabled(){return plugin.getConfig().getBoolean("particles.enabled",true);}
-        private int count(int base){return Math.max(1,(int)Math.round(base*plugin.getConfig().getDouble("particles.density",1)));}
+        private int count(int base){double density=finiteClamp(plugin.getConfig().getDouble("particles.density",1),.1,2,1);return Math.max(1,Math.min(128,(int)Math.round(Math.max(1,base)*density)));}
         private void dust(Player p,Location l,Color color,int amount){if(enabled())p.getWorld().spawnParticle(Particle.DUST,l,count(amount),.22,.25,.22,.01,new Particle.DustOptions(color,1.25f));}
         void effect(Player owner,EventType type,Location at){
             Profile pr=profile(owner);Mastery m=pr.mastery;if(m==null||!enabled())return;
@@ -265,8 +266,8 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         }
         private int ultCount(EventType type){return type==EventType.ULTIMATE?24:10;}
         void activation(Player p){if(enabled()){effect(p,EventType.ACTIVE,p.getLocation());}}
-        void projectileTrail(Player p,Location at){if(!enabled())return;at.getWorld().spawnParticle(Particle.END_ROD,at,1,0,0,0,0);at.getWorld().spawnParticle(Particle.DUST,at,1,0,0,0,0,new Particle.DustOptions(Color.fromRGB(177,105,255),1f));}
+        void projectileTrail(Player p,Location at){if(!enabled())return;at.getWorld().spawnParticle(Particle.END_ROD,at,count(1),0,0,0,0);at.getWorld().spawnParticle(Particle.DUST,at,count(1),0,0,0,0,new Particle.DustOptions(Color.fromRGB(177,105,255),1f));}
         private void ring(Player owner,Location center,Color color,double radius){int points=Math.max(12,count(28));for(int i=0;i<points;i++){double a=2*Math.PI*i/points;Location p=center.clone().add(Math.cos(a)*radius,0,Math.sin(a)*radius);owner.getWorld().spawnParticle(Particle.DUST,p,1,0,0,0,0,new Particle.DustOptions(color,1.15f));}}
-        private void arc(Player owner,Location center,Color color){Vector forward=horizontalDirection(owner);Vector side=new Vector(-forward.getZ(),0,forward.getX());for(int i=0;i<=12;i++){double a=Math.PI*i/12;Vector v=forward.clone().multiply(Math.cos(a)).add(side.clone().multiply(Math.sin(a)));Location point=center.clone().add(v.multiply(1.15));owner.getWorld().spawnParticle(Particle.END_ROD,point,1,0,0,0,0);owner.getWorld().spawnParticle(Particle.DUST,point,1,0,0,0,0,new Particle.DustOptions(color,1.1f));}}
+        private void arc(Player owner,Location center,Color color){Vector forward=horizontalDirection(owner);Vector side=new Vector(-forward.getZ(),0,forward.getX());int segments=Math.max(6,count(12));for(int i=0;i<=segments;i++){double a=Math.PI*i/segments;Vector v=forward.clone().multiply(Math.cos(a)).add(side.clone().multiply(Math.sin(a)));Location point=center.clone().add(v.multiply(1.15));owner.getWorld().spawnParticle(Particle.END_ROD,point,1,0,0,0,0);owner.getWorld().spawnParticle(Particle.DUST,point,1,0,0,0,0,new Particle.DustOptions(color,1.1f));}}
     }
 }
