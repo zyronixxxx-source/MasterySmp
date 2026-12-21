@@ -187,6 +187,7 @@ public final class MasterySMP extends JavaPlugin implements Listener, CommandExe
         if(e.getView().title().equals(LegacyComponentSerializer.legacySection().deserialize("§0✦ MASTERY PROFILE")))e.setCancelled(true);
     }
     private boolean activate(Player p,boolean ultimate){
+        if(!p.hasPermission("masterysmp.use")&&!p.hasPermission("masterysmp.admin")){p.sendMessage("§cNo permission.");return false;}
         ensureProfile(p);Profile pr=profile(p);if(pr.mastery==null)return false;
         long now=System.currentTimeMillis();long ready=ultimate?pr.ultimateReady:pr.activeReady;
         if(now<ready){p.sendMessage("§cReady in "+((ready-now+999)/1000)+"s.");return false;}
