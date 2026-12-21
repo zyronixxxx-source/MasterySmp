@@ -14,6 +14,8 @@ checks = {
     "Shield active ability renders its barrier pulse": "else if(type==EventType.ACTIVE){w.spawnParticle(Particle.TOTEM_OF_UNDYING,center,count(14)" in source and "ring(owner,center,c,2.0)" in source,
     "movement particle throttle is cleaned up on quit": "movementVisualReady.remove(e.getPlayer().getUniqueId())" in source,
     "main-hand-only ability activation": "e.getHand()!=EquipmentSlot.HAND" in source,
+    "cancelled right-click events do not activate": "onInteract(PlayerInteractEvent e){\n        if(e.isCancelled())return;" in source,
+    "cancelled GUI clicks do not activate": "onInventory(InventoryClickEvent e){if(e.isCancelled())return;" in source,
     "shared ability activation enforces permission": 'if(!p.hasPermission("masterysmp.use")&&!p.hasPermission("masterysmp.admin"))' in source,
     "cooldown does not cancel normal right-click interactions": 'if(now<ready){p.sendMessage("§cReady in "+((ready-now+999)/1000)+"s.");return false;}' in source,
     "uncharged ultimate does not cancel normal right-click interactions": 'double requiredCharge=finiteClamp(getConfig().getDouble("abilities.ultimate.charge",100),1,100,100);if(ultimate&&pr.charge<requiredCharge){p.sendMessage("§cYour ultimate needs more charge.");return false;}' in source,
