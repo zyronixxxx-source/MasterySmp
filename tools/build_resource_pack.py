@@ -41,7 +41,7 @@ def icon(kind,color):
 colors={'sword':(56,190,255),'axe':(255,143,60),'bow':(181,113,255),'shield':(66,224,164),'survival':(157,215,91)}
 for k,c in colors.items():
     png(NS/'textures'/'gui'/(k+'_icon.png'),32,32,icon(k,c))
-    png(NS/'font'/(k+'.png'),16,16,icon(k,c)[:16*16*4] if False else icon(k,c)[0:16*16*4])
+    png(NS/'textures'/'font'/(k+'.png'),16,16,icon(k,c)[:16*16*4] if False else icon(k,c)[0:16*16*4])
 # Decorative effect atlases, each original and transparent.
 for name,color in [('sword_slash',(70,205,255)),('axe_shockwave',(255,145,65)),('bow_energy',(185,120,255)),('shield_barrier',(70,230,175)),('survival_aura',(165,220,100)),('ultimate_burst',(205,145,255)),('projectile_core',(190,235,255))]:
     w=h=64;p=canvas(w,h)
@@ -87,5 +87,5 @@ for f in ROOT.rglob('*.png'):
     if f.read_bytes()[:8]!=b'\x89PNG\r\n\x1a\n': raise SystemExit(f'Invalid PNG: {f}')
 font=json.loads((fontdir/'default.json').read_text())
 for provider in font['providers']:
-    assert (ROOT/'assets'/'mastery'/'font'/Path(provider['file']).name).exists()
+    assert (ROOT/'assets'/'mastery'/'textures'/'font'/Path(provider['file']).name).exists()
 print(f'Generated {zip_path} with {sum(1 for f in ROOT.rglob("*") if f.is_file())} assets; JSON and PNG checks passed.')
