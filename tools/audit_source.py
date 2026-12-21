@@ -48,6 +48,7 @@ checks = {
     "no private-use glyph dependency in plugin": "\\uE000" not in source,
     "resource pack 26.2 metadata": "'min_format':88,'max_format':88" in builder,
     "resource pack validates model targets": "Missing raw model" in builder,
+    "resource pack contains every mastery item definition": "expected_models={kind+'_'+role for kind in colors for role in ('token','passive','active','ultimate')}" in builder and "actual_models==expected_models" in builder,
     "resource pack validates referenced textures": "Missing texture {texture} referenced by {model_path}" in builder,
     "resource pack validates Java 26.2 metadata": "meta.get('min_format')==88 and meta.get('max_format')==88" in builder,
     "resource pack validates ZIP integrity": "archive.testzip()" in builder and "'pack.mcmeta' in archive.namelist()" in builder,
