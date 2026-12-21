@@ -42,6 +42,23 @@ colors={'sword':(56,190,255),'axe':(255,143,60),'bow':(181,113,255),'shield':(66
 for k,c in colors.items():
     png(NS/'textures'/'gui'/(k+'_icon.png'),32,32,icon(k,c))
     png(NS/'textures'/'font'/(k+'.png'),16,16,icon(k,c)[:16*16*4] if False else icon(k,c)[0:16*16*4])
+# Distinct passive, active and ultimate ability badges for every path.
+for kind,c in colors.items():
+    for role in ('passive','active','ultimate'):
+        p=icon(kind,c)
+        if role=='passive':
+            circle(p,32,25,7,4,(245,245,255,255),True)
+        elif role=='active':
+            line(p,32,(24,3),(25,10),(245,245,255,255),1)
+            line(p,32,(21,7),(28,7),(245,245,255,255),1)
+        else:
+            circle(p,32,25,7,5,(245,245,255,255),False)
+            circle(p,32,25,7,2,(245,245,255,255),True)
+        png(NS/'textures'/'gui'/(kind+'_'+role+'.png'),32,32,p)
+        model={'parent':'minecraft:item/generated','textures':{'layer0':f'mastery:gui/{kind}_{role}'}}
+        mp=ROOT/'assets'/'mastery'/'models'/'item'/(kind+'_'+role+'.json')
+        mp.parent.mkdir(parents=True,exist_ok=True)
+        mp.write_text(json.dumps(model,indent=2),encoding='utf8')
 # Decorative effect atlases, each original and transparent.
 for name,color in [('sword_slash',(70,205,255)),('axe_shockwave',(255,145,65)),('bow_energy',(185,120,255)),('shield_barrier',(70,230,175)),('survival_aura',(165,220,100)),('ultimate_burst',(205,145,255)),('projectile_core',(190,235,255))]:
     w=h=64;p=canvas(w,h)
