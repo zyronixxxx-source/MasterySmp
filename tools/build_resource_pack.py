@@ -110,7 +110,7 @@ for i,(name,mat) in enumerate([('sword','iron_sword'),('axe','iron_axe'),('bow',
     model={'parent':'minecraft:item/generated','textures':{'layer0':f'mastery:gui/{name}_icon'}}
     path=ROOT/'assets'/'mastery'/'models'/'item'/(name+'_token.json');path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(model,indent=2),encoding='utf8')
 (ROOT/'pack.mcmeta').write_text(json.dumps({'pack':{'min_format':88,'max_format':88,'description':'§5MASTERY SMP §8| §bFive paths. One legacy.'}},indent=2),encoding='utf8')
-(ROOT/'README.txt').write_text('MASTERY SMP RESOURCE PACK\nOriginal icons, HUD glyphs, GUI panels and effect artwork.\nServer-side particle choreography is implemented by the plugin; these textures are companion artwork, not fabricated particle types.\n',encoding='utf8')
+(ROOT/'README.txt').write_text('MASTERY SMP RESOURCE PACK (Minecraft Java 26.2)\nIncludes original mastery icons, bitmap glyph assets, GUI panels and effect artwork.\nThe plugin intentionally uses vanilla-safe item models and HUD labels when the pack is absent. These assets are optional companion art for pack-enabled integrations.\nParticle effects are rendered with vanilla particle types by the plugin; the pack does not replace Minecraft particle atlases.\n',encoding='utf8')
 OUT.mkdir(parents=True,exist_ok=True)
 zip_path=OUT/'MasterySMP_ResourcePack.zip'
 with zipfile.ZipFile(zip_path,'w',zipfile.ZIP_DEFLATED,9) as z:

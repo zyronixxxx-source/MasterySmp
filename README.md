@@ -33,4 +33,4 @@ Ultimate charge comes from combat and kills. XP and assignments persist in a YAM
 
 ## Notes
 
-Paper API compatibility is enforced by the Gradle dependency and CI build. The HUD uses action-bar glyphs from the companion pack. Resource pack textures are generated as original pixel-art assets by the included Python standard-library script. Resource-pack acceptance is optional.
+Paper API compatibility is enforced by the Gradle dependency and CI build. The HUD and inventory icons use vanilla-safe fallbacks, so gameplay remains readable even when the optional pack is not installed or is declined. The companion pack contains original mastery icon art, correctly sized bitmap glyph assets, GUI panels, effect artwork, and 26.2-format item definitions. Resource pack textures are generated as original pixel-art assets by the included Python standard-library script. Resource-pack acceptance is optional.
